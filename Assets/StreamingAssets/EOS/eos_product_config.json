@@ -1,0 +1,38 @@
+{
+  "ProductName": "ObjectHead Dev",
+  "ProductId": "8dceebb263d74b24993caf18f51fff5a",
+  "ProductVersion": "0.9.23",
+  "imported": true,
+  "Clients": [
+    {
+      "Value": {
+        "ClientId": "xyza7891aZSWHj87tzCMoZqbUSMn4I53",
+        "ClientSecret": "TLBCzBQQoM3E8X8B8kjg2lc0xo9eecvK/3c7pdK0pNc",
+        "EncryptionKey": "C49720B9D10C656EE823F5473DABA83A98A6DB553E16EC2337EB7C8FD14FF295"
+      },
+      "Name": "ObjectHeadDevClient"
+    }
+  ],
+  "Environments": {
+    "Deployments": [
+      {
+        "Value": {
+          "SandboxId": {
+            "Value": "31f9015f8a414dd18dc3270d6c631832"
+          },
+          "DeploymentId": "8426825c8ece4cee9ea27e08fc6ffe69"
+        },
+        "Name": "Live Deployment"
+      }
+    ],
+    "Sandboxes": [
+      {
+        "Value": {
+          "Value": "31f9015f8a414dd18dc3270d6c631832"
+        },
+        "Name": "Live"
+      }
+    ]
+  },
+  "schemaVersion": "1.0"
+}
