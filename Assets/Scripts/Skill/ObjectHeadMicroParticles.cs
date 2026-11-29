@@ -56,9 +56,11 @@ public sealed class ObjectHeadMicroParticles : MonoBehaviour
         if(!EnsurePool())return 0;
         return instance.Burst(cue,point,direction,Mathf.Clamp(strength,.25f,2));
     }
-    public static void TerrainDestroyed(Vector2 point,float radius,bool cloud=false)
+    public static void TerrainDestroyed(Vector2 point,float radius,bool cloud=false,bool ice=false)
     {
         float strength=Mathf.Clamp(radius,.6f,2);
+        if(ice){Emit(ObjectHeadMicroCue.IceShard,point,Vector2.up,strength);return;}
+        if(cloud){Emit(ObjectHeadMicroCue.CloudPuff,point,Vector2.up,strength);return;}
         if(!cloud)Emit(ObjectHeadMicroCue.Debris,point,Vector2.up,strength);
         Emit(ObjectHeadMicroCue.Dust,point,Vector2.up,strength);
     }

@@ -35,6 +35,7 @@ public class AimController : MonoBehaviour
     private int facingSign = 1;
     private float chargePower;
     private bool hadAimControl;
+    private float previousTipsyOffset;
     private bool aimLockActive;
     private Vector2 lockedAimDirection = Vector2.right;
     private Transform targetingRoot;
@@ -123,6 +124,7 @@ public class AimController : MonoBehaviour
 
         bool canAim = turnCharacter != null &&
             Application.isFocused && Time.timeScale > 0f &&
+            !ObjectHeadHeadInventoryPanel.AnyOpen &&
             turnCharacter.AcceptsLocalInput &&
             (turnManager == null || turnManager.CanCharacterFire(turnCharacter));
         if (canAim && !hadAimControl)
@@ -151,6 +153,8 @@ public class AimController : MonoBehaviour
 
         if (canAim)
         {
+            localAimAngleDegrees-=previousTipsyOffset;
+            previousTipsyOffset=0;
             if (aimLockActive)
             {
                 ApplyAimDirection(lockedAimDirection);
@@ -160,9 +164,16 @@ public class AimController : MonoBehaviour
                 SyncFacingFromVisual();
                 ReadAimInput();
             }
+            if(GetComponent<ObjectHeadLiquorStatus>()?.TipsyTurns>0)
+            {
+                float before=localAimAngleDegrees;
+                localAimAngleDegrees=Mathf.Clamp(before+ObjectHeadLiquorStatus.AimSwayDegrees(Time.time),-90,90);
+                previousTipsyOffset=localAimAngleDegrees-before;
+            }
         }
         else
         {
+            previousTipsyOffset=0;
             SyncFacingFromVisual();
         }
 

@@ -59,7 +59,7 @@ public sealed class ObjectHeadCompletionSmoke:MonoBehaviour
         Check(ObjectHeadRainbowSweep.LastHitCount==3,"sweep hits owner ally and enemy exactly once");
         Check(new[]{chars[0],chars[1],chars[3]}.All(c=>c.GetComponent<CharacterCombat>().PendingDamage==skill.maxDamage),"equal sweep damage without frame-rate stacking");
         Check(!terrain.IsSolidWorld(new Vector2(0,16)) && chars[2].GetComponent<CharacterCombat>().PendingDamage==0,"sweep destroys strip but excludes off-height characters");
-        var audio=Resources.Load<ObjectHeadAudioLibrary>("ObjectHeadAudioLibrary");Check(audio.helicopterLoop!=null&&audio.rainbowLoop!=null&&audio.supportFinal!=null,"special sounds are authored clip assets");
+        var audio=Resources.Load<ObjectHeadAudioLibrary>("ObjectHeadAudioLibrary");Check(audio.helicopterLoop!=null&&audio.rainbowLoop==null&&audio.supportFinal!=null,"support audio remains authored and cat audio is detached");
         var source=ObjectHeadSpecialAudio.Play("rotor",null,true);float old=ObjectHeadAudio.SfxVolume;ObjectHeadAudio.SfxVolume=0;yield return null;
         Check(source!=null&&source.volume==0,"SFX slider applies to active loop");ObjectHeadAudio.SfxVolume=old;if(source!=null)Destroy(source.gameObject);
         Check(ObjectHeadPresentation.Load().supportLauncherPilot!=ObjectHeadPresentation.Load().supportPilot,"launcher and MG have distinct pilot artwork");

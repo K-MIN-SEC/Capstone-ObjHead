@@ -12,36 +12,40 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab4af5e3143a4fb4d9e8569ecd87fd46, type: 3}
   m_Name: kettle_3
   m_EditorClassIdentifier: Assembly-CSharp::ObjectHeadSkillDefinition
-  balancePrefix: skill.kettle.3
-  nameKey: kettle_skill_3
-  descriptionKey: kettle_skill_3_description
-  cooldown: 3
+  balancePrefix: skill.liquor.3
+  nameKey: liquor_skill_3
+  descriptionKey: liquor_skill_3_description
+  cooldown: 2
   settings:
+    statusDamage: 0
+    statusOwnTurns: 3
+    vacuum: {fileID: 0}
+    resolveAtTurnEnd: 0
     straightShot: 0
     straightSpeed: 0
     healing: 0
     pullsTargets: 0
     projectileSprite: {fileID: 0}
-    effectType: 1
+    effectType: 21
     headSprite: {fileID: 5925260240477402883, guid: 1fa478e4191838145bb0243766e3dea6, type: 3}
     projectileColor: {r: 1, g: 1, b: 1, a: 1}
-    impactColor: {r: 1, g: 1, b: 1, a: 1}
-    maxDamage: 42
-    explosionRadiusWorld: 2.4
-    knockbackForce: 6
-    terrainRadiusPx: 38
+    impactColor: {r: 1, g: 0.7, b: 0.2, a: 1}
+    maxDamage: 0
+    explosionRadiusWorld: 1.25
+    knockbackForce: 0
+    terrainRadiusPx: 0
     bridgeLengthWorld: 0
     bridgeThicknessPx: 8
     chainCount: 1
     chainSpacingWorld: 0.25
     chainDelaySeconds: 0.1
-    chainMaxTotalDamage: 24
+    chainMaxTotalDamage: 0
     chainSpreadRadiusWorld: 0
     useWideClusterPattern: 0
     useRollingChainPath: 0
     rollingChainMinSpeed: 0
     rollingChainAngularSpeed: 0
-    delaySeconds: 0.7
+    delaySeconds: 0
     zoneDurationTurns: 0
     zoneDamagePerTick: 0
     zoneTickSeconds: 1
@@ -50,7 +54,7 @@ MonoBehaviour:
     zoneLengthWorld: 0
     zoneThicknessWorld: 0.2
     slowMultiplier: 1
-    projectileVisualDiameter: 0.58
+    projectileVisualDiameter: 0.7
     blinkBeforeEffect: 0
     blinkSeconds: 0.45
     blinkIntervalSeconds: 0.08

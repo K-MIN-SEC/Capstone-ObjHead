@@ -129,7 +129,19 @@ public class CommonHeadItemSpawner : MonoBehaviour
         }
     }
 
-    private bool TrySpawn(CommonHeadType type)
+    public int DeliverBonusHeads(int count)
+    {
+        if (!ObjectHeadCommonAuthority.CanWrite) return 0;
+        var entries = ObjectHeadContent.Load()?.commonHeads;
+        if (entries == null || entries.Length == 0) return 0;
+        if (random == null) random = new System.Random(deterministicSeed);
+        int delivered = 0;
+        for (int i = 0; i < Mathf.Clamp(count, 0, 3); i++)
+            if (TrySpawn(entries[random.Next(entries.Length)].type, true)) delivered++;
+        return delivered;
+    }
+
+    private bool TrySpawn(CommonHeadType type, bool bonus = false)
     {
         if (terrain == null)
         {
@@ -143,6 +155,12 @@ public class CommonHeadItemSpawner : MonoBehaviour
         for (int attempt = 0; attempt < maxSpawnAttempts; attempt++)
         {
             GetWeightedHorizontalBand(out float minX, out float maxX);
+            if (bonus)
+            {
+                var bounds=terrain.GetTerrainBounds();
+                minX=bounds.min.x+mapEdgePaddingWorld;
+                maxX=bounds.max.x-mapEdgePaddingWorld;
+            }
             TerrainItemSpawnRequest request = new TerrainItemSpawnRequest
             {
                 minWorldX = minX,
@@ -154,7 +172,7 @@ public class CommonHeadItemSpawner : MonoBehaviour
                 maximumSurfaceHeightDifference = maximumSurfaceHeightDifference,
                 clearanceSampleStepWorld = 0.16f,
                 randomAttempts = 8,
-                exclusions = BuildExclusions()
+                exclusions = BuildExclusions(bonus)
             };
 
             if (!terrain.FindValidItemSpawn(request, random, out Vector2 spawnPosition))
@@ -164,6 +182,7 @@ public class CommonHeadItemSpawner : MonoBehaviour
 
             CommonHeadItem spawnedItem = CommonHeadItem.Create(type, spawnPosition, GetSprite(type));
             spawnedItem.RefreshIgnoredCharacterCollisions();
+            if (bonus) ObjectHeadPresentation.Impact(114, spawnPosition, .35f);
             Debug.Log(
                 $"Spawned {type} common head at {spawnPosition}. " +
                 $"{CommonHeadItem.GetActiveCount(type)}/{targetCountPerType} for this type, " +
@@ -174,11 +193,11 @@ public class CommonHeadItemSpawner : MonoBehaviour
         return false;
     }
 
-    private List<TerrainSpawnExclusion> BuildExclusions()
+    private List<TerrainSpawnExclusion> BuildExclusions(bool bonus = false)
     {
         List<TerrainSpawnExclusion> exclusions = new List<TerrainSpawnExclusion>();
         AddExclusions<TurnCharacterController>(exclusions, minCharacterDistance);
-        AddExclusions<CommonHeadItem>(exclusions, minItemDistance);
+        AddExclusions<CommonHeadItem>(exclusions, bonus ? Mathf.Min(minItemDistance,.9f) : minItemDistance);
         AddExclusions<GroundHazardZone>(exclusions, minHazardDistance);
         return exclusions;
     }

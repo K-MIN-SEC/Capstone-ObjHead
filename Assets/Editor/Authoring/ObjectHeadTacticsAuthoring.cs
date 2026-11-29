@@ -23,6 +23,8 @@ public static class ObjectHeadTacticsAuthoring
         var glass=Effect("GlassShatter",sprites[4],.5f,.12f,24);
         var dirt=Effect("EarthBurst",sprites[5],.6f,.1f,-15);
         var seal=Effect("LockSnap",sprites[6],.5f,.2f,8);
+        var helmetSprite=ObjectHeadContent.Load()?.Common(CommonHeadType.IronHelmet)?.sprite;
+        var helmet=helmetSprite!=null ? Effect("HelmetEquip",helmetSprite,.5f,.35f,0) : null;
         var muzzle=Effect("BulletImpact",sprites[7],.22f,0,0);
         var warning=Marker("StrikeWarning",sprites[8],Color.white);
         var healingWarning=Marker("HealingWarning",sprites[0],new Color(1,1,1,.65f));
@@ -44,7 +46,7 @@ public static class ObjectHeadTacticsAuthoring
                 case 62:p.impactPrefab=steam;break;
                 case 63:p.impactPrefab=water;p.cameraImpulse=.1f;break;
                 case 105:p.impactPrefab=glass;break;
-                case 106:p.impactPrefab=seal;break;
+                case 106:p.impactPrefab=helmet;break;
                 case 107:p.impactPrefab=steam;break;
                 case 108:p.impactPrefab=seal;p.cameraImpulse=.07f;break;
                 case 101:p.impactPrefab=list.First(x=>x.skillId==31).impactPrefab;p.cameraImpulse=.12f;break;

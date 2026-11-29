@@ -17,6 +17,8 @@ public sealed class ObjectHeadSkillDefinition : ScriptableObject
         var table=ObjectHeadBalanceTable.Load();
         if(table!=null)
         {
+            result.statusDamage=table.GetInt(balancePrefix+".status_damage",result.statusDamage);
+            result.statusOwnTurns=table.GetInt(balancePrefix+".status_turns",result.statusOwnTurns);
             result.maxDamage=table.GetInt(balancePrefix+".max_damage",result.maxDamage);
             result.healing=table.GetInt(balancePrefix+".healing",result.healing);
             result.explosionRadiusWorld=table.GetFloat(balancePrefix+".radius",result.explosionRadiusWorld);

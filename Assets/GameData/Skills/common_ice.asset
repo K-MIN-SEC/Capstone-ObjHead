@@ -12,20 +12,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab4af5e3143a4fb4d9e8569ecd87fd46, type: 3}
   m_Name: common_ice
   m_EditorClassIdentifier: Assembly-CSharp::ObjectHeadSkillDefinition
-  balancePrefix: common.ice
+  balancePrefix: common.ice_platform
   nameKey: common_ice
-  descriptionKey: 
+  descriptionKey: common_ice_description
   cooldown: 0
   settings:
+    statusDamage: 0
+    statusOwnTurns: 0
+    vacuum: {fileID: 0}
+    resolveAtTurnEnd: 0
     straightShot: 0
     straightSpeed: 0
     healing: 0
     pullsTargets: 0
     projectileSprite: {fileID: 0}
-    effectType: 6
+    effectType: 3
     headSprite: {fileID: 3805117481210420795, guid: 5e11d2be9ec608f4f8a830a9f0a12501, type: 3}
     projectileColor: {r: 1, g: 1, b: 1, a: 1}
-    impactColor: {r: 1, g: 1, b: 1, a: 1}
+    impactColor: {r: 0.45, g: 0.9, b: 1, a: 1}
     maxDamage: 0
     explosionRadiusWorld: 1.8
     knockbackForce: 0
@@ -45,20 +49,20 @@ MonoBehaviour:
     zoneDurationTurns: 0
     zoneDamagePerTick: 0
     zoneTickSeconds: 1
-    zoneDurationRounds: 2
+    zoneDurationRounds: 0
     zoneDamagePerTurn: 0
-    zoneLengthWorld: 3.5
+    zoneLengthWorld: 0
     zoneThicknessWorld: 0.2
-    slowMultiplier: 0.45
-    projectileVisualDiameter: 0.58
+    slowMultiplier: 1
+    projectileVisualDiameter: 0.65
     blinkBeforeEffect: 0
     blinkSeconds: 0.45
     blinkIntervalSeconds: 0.08
     blinkSpriteA: {fileID: 0}
     blinkSpriteB: {fileID: 0}
     skillId: 105
-    commonHeadTypeId: 0
-    terrainBurstCount: 0
+    commonHeadTypeId: 5
+    terrainBurstCount: 3
     terrainBurstStampRadiusPx: 0
     terrainBurstMaxPlacementAttemptsPerStamp: 4
     terrainBurstIntervalSeconds: 0.06

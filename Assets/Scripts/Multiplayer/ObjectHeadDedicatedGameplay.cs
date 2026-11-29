@@ -159,7 +159,7 @@ public sealed class ObjectHeadDedicatedGameplay:MonoBehaviour
         {if(data.stateSequence>lastSequence){lastSequence=data.stateSequence;ApplyState(data);StatesReceived++;}return;}
         if(op!=101 || !First(data.messageId))return;
         if(data.kind==ObjectHeadGameplayMessageKind.ImpactPresentation)
-        {ObjectHeadPresentation.PresentConfirmedImpact(data.skillId,new Vector2(data.positionX,data.positionY),data.radius);ImpactsReceived++;return;}
+        {ObjectHeadPresentation.PresentConfirmedImpact(data.skillId,new Vector2(data.positionX,data.positionY),data.radius,data.feedbackStrength);ImpactsReceived++;return;}
         if(!characters.TryGetValue(data.characterId??"",out var c) || data.turnSerial!=turns.TurnSerial)return;
         c.GetComponent<AimController>().SetAimDirection(new Vector2(data.aimX,data.aimY));
         if(data.kind==ObjectHeadGameplayMessageKind.FireAccepted)
@@ -170,6 +170,8 @@ public sealed class ObjectHeadDedicatedGameplay:MonoBehaviour
     private void BroadcastState()
     {
         Send(120,new ObjectHeadGameplayMessage{kind=ObjectHeadGameplayMessageKind.TurnState,stateSequence=++sequence,
+            eventRound=turns.GetComponent<ObjectHeadRoundEvents>()?.EventRound??0,
+            roundEvent=(int)(turns.GetComponent<ObjectHeadRoundEvents>()?.Kind??ObjectHeadRoundEventKind.None),
             characterId=turns.CurrentCharacter!=null?Id(turns.CurrentCharacter):"",currentTurnIndex=turns.CurrentTurnIndex,
             currentPlayerIndex=turns.CurrentPlayerIndex,turnSerial=turns.TurnSerial,roundSerial=turns.RoundSerial,
             phase=(int)turns.CurrentPhase,remainingTurnSeconds=turns.RemainingTurnSeconds,
@@ -180,17 +182,23 @@ public sealed class ObjectHeadDedicatedGameplay:MonoBehaviour
                 return new ObjectHeadCombatState{characterId=pair.Key,hp=c.CurrentHp,pending=c.PendingDamage,shield=c.ShieldAbsorption,
                     gourdCharges=pair.Value.GetComponent<ObjectHeadGourd>()?.Capture(),
                     captiveTurns=pair.Value.GetComponent<ObjectHeadCaptivity>()?.RemainingOwnTurns??0,
+                    sojuTurns=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.SojuTurns??0,
+                    sojuDamage=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.SojuDamage??0,
+                    tipsyTurns=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.TipsyTurns??0,
+                tipsyStacks=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.TipsyStacks??0,
                     x=pair.Value.transform.position.x,y=pair.Value.transform.position.y,vx=b.linearVelocity.x,vy=b.linearVelocity.y};}).ToArray(),
             inventoryStates=GameStartData.Instance.players.Select(p=>new ObjectHeadInventoryState{playerIndex=p.playerIndex,slots=inventories.GetInventory(p.playerIndex).CaptureSlots()}).ToArray(),
             worldItems=FindObjectsByType<CommonHeadItem>(FindObjectsSortMode.None).Select(i=>new ObjectHeadWorldItemState{id=i.NetworkId,type=i.ItemType,x=i.transform.position.x,y=i.transform.position.y}).ToArray()});
     }
     private void ApplyState(ObjectHeadGameplayMessage data)
     {
+        turns.GetComponent<ObjectHeadRoundEvents>()?.ApplyReplica(data.eventRound,data.roundEvent);
         foreach(var state in data.combatStates??Array.Empty<ObjectHeadCombatState>())if(characters.TryGetValue(state.characterId,out var c))
         {
             c.GetComponent<CharacterCombat>().ApplyNetworkHealth(state.hp,state.pending,state.shield);
             c.GetComponent<ObjectHeadGourd>()?.Apply(state.gourdCharges);
             ObjectHeadCaptivity.ApplyReplica(c,state.captiveTurns);
+            ObjectHeadLiquorStatus.ApplyReplica(c,state.sojuTurns,state.sojuDamage,state.tipsyTurns,state.tipsyStacks);
             c.GetComponent<ObjectHeadNetworkSmoother>()?.Push(new Vector2(state.x,state.y),new Vector2(state.vx,state.vy));
         }
         foreach(var inv in data.inventoryStates??Array.Empty<ObjectHeadInventoryState>())inventories.GetInventory(inv.playerIndex).ApplyAuthoritativeSlots(inv.slots);
@@ -213,9 +221,9 @@ public sealed class ObjectHeadDedicatedGameplay:MonoBehaviour
             normalizedPower=power,aimX=aim.x,aimY=aim.y,positionX=origin.x,positionY=origin.y});
     }
     private void TerrainChanged(TerrainEditOperation operation)=>Send(110,new ObjectHeadTerrainOperationMessage{messageId=MessageId(),turnSerial=turns.TurnSerial,operation=operation});
-    private void ImpactCommitted(int id,Vector2 point,float radius)=>Send(101,new ObjectHeadGameplayMessage{
+    private void ImpactCommitted(int id,Vector2 point,float radius,float strength)=>Send(101,new ObjectHeadGameplayMessage{
         kind=ObjectHeadGameplayMessageKind.ImpactPresentation,messageId=MessageId(),turnSerial=turns.TurnSerial,
-        skillId=id,positionX=point.x,positionY=point.y,radius=radius});
+        skillId=id,positionX=point.x,positionY=point.y,radius=radius,feedbackStrength=strength});
     private async void Send(long opcode,object value)
     {try{await network.SendGameplayMessageAsync(opcode,value);}catch(Exception e){Debug.LogWarning("[Authority] Send failed: "+e.Message);}}
     private static bool Finite(float n)=>!float.IsNaN(n)&&!float.IsInfinity(n);

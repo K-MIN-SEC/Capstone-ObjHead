@@ -30,6 +30,7 @@ public static class ObjectHeadSpreadsheetImporter
             IReadOnlyList<Dictionary<string, string>> balanceRows = ObjectHeadXlsxReader.ReadRecords(fullPath, "수치");
             ImportLocalization(localizationRows);
             ImportBalance(balanceRows);
+            ObjectHeadComicAuthoring.ApplyData();
             AssetDatabase.SaveAssets();
             Debug.Log($"[Object Head] Spreadsheet imported: {localizationRows.Count} translations, {balanceRows.Count} balance rows.");
         }

@@ -134,7 +134,7 @@ public sealed class ObjectHeadAIDirector : MonoBehaviour
             CandidatesEvaluated+=planner.Evaluated;
             if(!StillCurrent(actor,serial)){FinishDecision(serial);yield break;}
             shot=planner.Best;
-            if(!shot.valid){actor.SetNetworkInput(0,false);FinishDecision(serial);turns.EndCurrentTurn();yield break;}
+            if(!shot.valid){Debug.Log($"[AI_PASS] turn={serial}: no safe shot, reachable movement, inventory utility or excavation");actor.SetNetworkInput(0,false);FinishDecision(serial);turns.EndCurrentTurn();yield break;}
         }
         if(shot.commonType==CommonHeadType.None)
         {
@@ -144,7 +144,7 @@ public sealed class ObjectHeadAIDirector : MonoBehaviour
         AimController aim=actor.GetComponent<AimController>();
         Vector2 direction=shot.direction;
         float power=shot.power;
-        if(difficulty!=ObjectHeadAIDifficulty.Pro)
+        if(difficulty!=ObjectHeadAIDifficulty.Pro && !shot.tacticalUtility)
         {
             float safest=float.NegativeInfinity;
             // Keep execution error for both beginner and normal. Retry only to avoid
@@ -166,6 +166,8 @@ public sealed class ObjectHeadAIDirector : MonoBehaviour
             if(shot.opensObstruction && safest<=0f)
             {actor.SetNetworkInput(0,false);FinishDecision(serial);turns.EndCurrentTurn();yield break;}
         }
+        if(actor.GetComponent<ObjectHeadLiquorStatus>()?.TipsyTurns>0 && !shot.tacticalUtility)
+            direction=Quaternion.Euler(0,0,ObjectHeadLiquorStatus.AimSwayDegrees(Time.time))*direction;
         aim.SetAimDirection(direction);
         yield return new WaitForSeconds(profile.decisionDelay*.45f);
         if(!StillCurrent(actor,serial)){FinishDecision(serial);yield break;}
@@ -190,6 +192,7 @@ public sealed class ObjectHeadAIDirector : MonoBehaviour
         else actor.GetComponent<SkillFireController>().Fire(power);
         if(turns.ActionUsedThisTurn)
         {
+            Debug.Log($"[AI_ACTION] turn={serial} actor={actor.name} skill={shot.settings.skillId} common={shot.commonType} utility={shot.score:F2}");
             ActionsTaken++;
             if(shot.opensObstruction)Debug.Log($"[AI_OBSTRUCTION] turn={serial} actor={actor.name} skill={shot.settings.skillId} impact={shot.impact} utility={shot.score:F2}");
             // Wait for the legal escape window, not while a projectile is still resolving.

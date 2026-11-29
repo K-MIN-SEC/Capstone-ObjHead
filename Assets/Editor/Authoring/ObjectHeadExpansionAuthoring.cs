@@ -128,7 +128,12 @@ public static class ObjectHeadExpansionAuthoring
             if(i==3){s.effectType=SkillEffectType.SmokeZone;s.zoneDurationRounds=2;s.explosionRadiusWorld=2.2f;}
             skill.settings=s;EditorUtility.SetDirty(skill);
             entries.Add(new ObjectHeadCommonDefinition{type=(CommonHeadType)(4+i),nameKey=skill.nameKey,sprite=sprites[i],skill=i==2?null:skill,use=i==2?ObjectHeadCommonUse.SelfShield:ObjectHeadCommonUse.Projectile,spawnCount=1,shieldAmount=25});
-            profiles.RemoveAll(p=>p.skillId==s.skillId);profiles.Add(new ObjectHeadSkillPresentation{skillId=s.skillId,launchPrefab=launch,flightPrefab=flight,zoneSprite=i==1?utility[4]:null});
+            profiles.RemoveAll(p=>p.skillId==s.skillId);
+            profiles.Add(new ObjectHeadSkillPresentation
+            {
+                skillId=s.skillId,launchPrefab=launch,flightPrefab=flight,zoneSprite=i==1?utility[4]:null,
+                impactPrefab=i==2 ? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Effects/HelmetEquip.prefab") : null
+            });
         }
         catalog.commonHeads=entries.ToArray();library.skills=profiles.ToArray();EditorUtility.SetDirty(library);
     }
@@ -150,7 +155,8 @@ public static class ObjectHeadExpansionAuthoring
         AssetDatabase.Refresh();const string path="Assets/Resources/ObjectHeadAudioLibrary.asset";
         var audio=AssetDatabase.LoadAssetAtPath<ObjectHeadAudioLibrary>(path);
         if(audio==null){audio=ScriptableObject.CreateInstance<ObjectHeadAudioLibrary>();AssetDatabase.CreateAsset(audio,path);}
-        audio.music=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Art/Audio/IslandLoop.wav");
+        if (audio.music == null)
+            audio.music = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Art/Audio/IslandLoop.wav");
         EditorUtility.SetDirty(audio);
     }
     private static void Characters()

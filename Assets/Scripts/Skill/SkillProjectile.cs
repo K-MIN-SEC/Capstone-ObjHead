@@ -137,6 +137,15 @@ public class SkillProjectile : MonoBehaviour
         body.angularVelocity = skillSettings.straightShot ? 0 : CalculateFlightSpinVelocity(velocity);
         if(skillSettings.straightShot)transform.rotation=Quaternion.Euler(0,0,Mathf.Atan2(velocity.y,velocity.x)*Mathf.Rad2Deg);
         ObjectHeadPresentation.Launch(skillSettings.skillId, transform);
+        if (skillSettings.skillId == 42 || skillSettings.skillId == 43)
+        {
+            body.angularVelocity = 0;
+            var trail = gameObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = spriteRenderer.sharedMaterial; trail.time = .22f;
+            trail.startWidth = .13f; trail.endWidth = 0;
+            trail.startColor = skillSettings.projectileColor; trail.endColor = new Color(1,1,1,0);
+            trail.minVertexDistance = .06f; trail.sortingOrder = 29;
+        }
         var member=ownerCombat!=null?ownerCombat.GetComponent<ObjectHeadTeamMember>():null;
         NetworkId=$"{manager?.TurnSerial ?? 0}:p{member?.PlayerIndex ?? 0}-s{member?.TeamSlotIndex ?? 0}";
         networkReplica=ObjectHeadCommonAuthority.Online && !ObjectHeadCommonAuthority.IsDedicatedMatch && !ObjectHeadCommonAuthority.CanWrite;
@@ -339,7 +348,7 @@ public class SkillProjectile : MonoBehaviour
             // Presentation variants never change combat. Exactly one final explosion.
             DestroyTerrainAtImpact(impactPoint);
             ApplyDamage(impactPoint,0);
-            ObjectHeadPresentation.Impact(skillSettings.skillId,impactPoint,skillSettings.explosionRadiusWorld);
+            ObjectHeadPresentation.Impact(skillSettings.skillId,impactPoint,skillSettings.explosionRadiusWorld,ObjectHeadPresentation.ImpactPower(skillSettings,terrain!=null?terrain.PixelsPerUnit:32));
         }
         else if (skillSettings.effectType == SkillEffectType.Airstrike)
         {
@@ -354,7 +363,7 @@ public class SkillProjectile : MonoBehaviour
             ObjectHeadCaptivity.CaptureArea(impactPoint, skillSettings.explosionRadiusWorld);
             var cage = ObjectHeadCaptivityDefinition.Load()?.cagePrefab;
             if (cage != null) yield return new WaitForSeconds(cage.fallSeconds + cage.closeSeconds);
-            ObjectHeadPresentation.Impact(skillSettings.skillId, impactPoint, skillSettings.explosionRadiusWorld);
+            ObjectHeadPresentation.Impact(skillSettings.skillId, impactPoint, skillSettings.explosionRadiusWorld,ObjectHeadPresentation.ImpactPower(skillSettings,terrain!=null?terrain.PixelsPerUnit:32));
         }
         else if (skillSettings.effectType == SkillEffectType.ChainExplosion)
         {
@@ -374,7 +383,7 @@ public class SkillProjectile : MonoBehaviour
         }
         else
         {
-            ObjectHeadPresentation.Impact(skillSettings.skillId, impactPoint, skillSettings.explosionRadiusWorld);
+            ObjectHeadPresentation.Impact(skillSettings.skillId, impactPoint, skillSettings.explosionRadiusWorld,ObjectHeadPresentation.ImpactPower(skillSettings,terrain!=null?terrain.PixelsPerUnit:32));
             ApplySkillEffect(impactPoint);
         }
 
@@ -404,7 +413,7 @@ public class SkillProjectile : MonoBehaviour
         }
         if (supply != null) Destroy(supply);
         ObjectHeadAreaHealing.Apply(point, skillSettings.explosionRadiusWorld, skillSettings.healing);
-        ObjectHeadPresentation.Impact(skillSettings.skillId, point, skillSettings.explosionRadiusWorld);
+        ObjectHeadPresentation.Impact(skillSettings.skillId, point, skillSettings.explosionRadiusWorld,ObjectHeadPresentation.ImpactPower(skillSettings,terrain!=null?terrain.PixelsPerUnit:32));
     }
 
     private void ApplySkillEffect(Vector2 impactPoint)
@@ -413,6 +422,12 @@ public class SkillProjectile : MonoBehaviour
 
         switch (skillSettings.effectType)
         {
+            case SkillEffectType.SojuBurst:
+            case SkillEffectType.WhiskyBurst:
+                ObjectHeadLiquorStatus.ApplyArea(impactPoint,skillSettings.explosionRadiusWorld,
+                    skillSettings.effectType==SkillEffectType.WhiskyBurst,
+                    skillSettings.statusDamage,skillSettings.statusOwnTurns);
+                break;
             case SkillEffectType.Captivity:
                 ObjectHeadCaptivity.CaptureArea(impactPoint,skillSettings.explosionRadiusWorld);
                 break;
@@ -488,7 +503,7 @@ public class SkillProjectile : MonoBehaviour
             DestroyTerrainAtImpact(point);
             DamageSystem.ApplyExplosion(point,owner,skillSettings.explosionRadiusWorld,
                 skillSettings.maxDamage,skillSettings.knockbackForce);
-            ObjectHeadPresentation.Impact(skillSettings.skillId,point,skillSettings.explosionRadiusWorld);
+            ObjectHeadPresentation.Impact(skillSettings.skillId,point,skillSettings.explosionRadiusWorld,ObjectHeadPresentation.ImpactPower(skillSettings,terrain!=null?terrain.PixelsPerUnit:32));
             yield return new WaitForSeconds(Mathf.Max(.05f,skillSettings.chainDelaySeconds));
         }
     }
@@ -639,7 +654,7 @@ public class SkillProjectile : MonoBehaviour
 
     private void SpawnExplosionMarker(Vector2 point)
     {
-        if (ObjectHeadPresentation.Impact(skillSettings.skillId, point, skillSettings.explosionRadiusWorld)) return;
+        if (ObjectHeadPresentation.Impact(skillSettings.skillId, point, skillSettings.explosionRadiusWorld,ObjectHeadPresentation.ImpactPower(skillSettings,terrain!=null?terrain.PixelsPerUnit:32))) return;
         GameObject marker = new GameObject("ChainExplosionMarker");
         marker.transform.position = point;
         SpriteRenderer renderer = marker.AddComponent<SpriteRenderer>();
@@ -706,6 +721,14 @@ public class SkillProjectile : MonoBehaviour
         {
             yield break;
         }
+        if(skillSettings.skillId==21)
+        {
+            terrainManager.CreateEarthMound(impactPoint,FindBlockedCharacterColliders());
+            ObjectHeadPresentation.Impact(21,impactPoint,.8f);ApplyDamage(impactPoint,Mathf.Sign(launchDirection.x));
+            yield return new WaitForSeconds(.18f);yield break;
+        }
+        if(CreatedTerrainType==TerrainType.Ice || CreatedTerrainType==TerrainType.Cloud)
+        {yield return CreateMaterialPatchRoutine(terrainManager,impactPoint);yield break;}
 
         int count = skillSettings.terrainBurstCount > 0
             ? skillSettings.terrainBurstCount
@@ -894,10 +917,30 @@ public class SkillProjectile : MonoBehaviour
             skillSettings.impactColor,
             owner,
             turnManager);
-        zone.SetArtwork(ObjectHeadPresentation.Load()?.Find(skillSettings.skillId)?.zoneSprite);
+        var presentation = ObjectHeadPresentation.Load()?.Find(skillSettings.skillId);
+        zone.SetArtwork(presentation?.zoneSprite, presentation?.zoneTint);
     }
 
-    private TerrainType CreatedTerrainType=>skillSettings.commonHeadTypeId==(int)CommonHeadType.TerrainCreation?TerrainType.Cloud:TerrainType.Created;
+    private TerrainType CreatedTerrainType=>skillSettings.commonHeadTypeId==(int)CommonHeadType.Ice || skillSettings.skillId==105 ? TerrainType.Ice :
+        skillSettings.commonHeadTypeId==(int)CommonHeadType.TerrainCreation ? TerrainType.Cloud : TerrainType.Created;
+
+    private IEnumerator CreateMaterialPatchRoutine(TerrainManager ground,Vector2 point)
+    {
+        bool ice=CreatedTerrainType==TerrainType.Ice;
+        Vector2[] lobes=ice ? new[]{new Vector2(-1,0),new Vector2(0,.12f),new Vector2(1,0)} :
+            new[]{new Vector2(-1.25f,0),new Vector2(-.45f,0),new Vector2(.4f,0),new Vector2(1.2f,0),
+                new Vector2(-.7f,.55f),new Vector2(.15f,.8f),new Vector2(.9f,.5f)};
+        var blocked=FindBlockedCharacterColliders();
+        int radiusX=Mathf.RoundToInt(ground.PixelsPerUnit*(ice?1f:.86f));
+        int radiusY=Mathf.RoundToInt(ground.PixelsPerUnit*(ice?.5f:.8f));
+        for(int i=0;i<lobes.Length;i++)
+        {
+            ground.CreateEllipseDeferred(point+lobes[i],radiusX,radiusY,CreatedTerrainType,blocked);
+            if(i%2==1 || i==lobes.Length-1)ground.FlushDeferredTerrainChanges();
+            if(i<lobes.Length-1)yield return new WaitForSeconds(.065f);
+        }
+        ObjectHeadPresentation.Impact(ice?105:102,point,.8f);
+    }
 
     private Collider2D[] FindBlockedCharacterColliders()
     {

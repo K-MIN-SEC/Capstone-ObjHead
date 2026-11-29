@@ -227,8 +227,8 @@ MonoBehaviour:
     knockbackResistance: 1.15
   - roleKey: role_support
     kind: 5
-    nameKey: kettle_name
-    descriptionKey: kettle_description
+    nameKey: liquor_name
+    descriptionKey: liquor_description
     portrait: {fileID: -3848456670787065621, guid: 1fa478e4191838145bb0243766e3dea6, type: 3}
     prefab: {fileID: 5353200833313586072, guid: e6333acaf98de154a81a8d082044f2aa, type: 3}
     accent: {r: 1, g: 1, b: 1, a: 1}

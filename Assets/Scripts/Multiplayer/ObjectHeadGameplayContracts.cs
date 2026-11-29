@@ -17,6 +17,7 @@ public enum ObjectHeadGameplayMessageKind
 [Serializable]
 public sealed class ObjectHeadGameplayMessage
 {
+    public int eventRound, roundEvent;
     public long matchEpoch;
     public ObjectHeadProjectileState[] projectiles;
     public string projectileId;
@@ -59,6 +60,7 @@ public sealed class ObjectHeadGameplayMessage
     public bool jumpPressed;
     public int skillId;
     public float radius;
+    public float feedbackStrength=-1;
 }
 
 [Serializable]
@@ -80,6 +82,7 @@ public sealed class ObjectHeadTerrainOperationMessage
 [Serializable]
 public sealed class ObjectHeadCombatState
 {
+    public int sojuTurns, sojuDamage, tipsyTurns, tipsyStacks;
     public bool grounded;
     public bool facingRight;
     public int selectedSkill;

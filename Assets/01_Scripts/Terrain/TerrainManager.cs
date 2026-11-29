@@ -47,6 +47,7 @@ public partial class TerrainManager : MonoBehaviour
     private TerrainChunk[,] chunks;
     private readonly HashSet<TerrainChunk> dirtyChunks = new HashSet<TerrainChunk>();
     private bool initialized;
+    private int surfaceMinX=int.MaxValue,surfaceMinY=int.MaxValue,surfaceMaxX=-1,surfaceMaxY=-1;
 
     public event Action TerrainChanged;
     public event Action<TerrainEditOperation> OperationApplied;
@@ -496,6 +497,34 @@ public partial class TerrainManager : MonoBehaviour
         return changed;
     }
 
+    // One authoritative edit and one texture/collider upload for a full-width laser.
+    public bool DestroyHorizontalBand(float worldY, int halfHeightPx)
+    {
+        if (!ObjectHeadCommonAuthority.CanEditTerrain || !EnsureInitialized() || halfHeightPx <= 0) return false;
+        var center = WorldToPixel(new Vector2(GetTerrainBounds().center.x, worldY));
+        var operation = TerrainEditOperation.Ellipse(TerrainEditOperationKind.DestroyHorizontalBand,
+            center, runtimeVisualTexture.width, halfHeightPx, TerrainType.Empty);
+        bool changed = DestroyHorizontalBandInternal(center.y, halfHeightPx);
+        ApplyTextureAndDirtyChunks(changed);
+        PublishOperation(changed, operation);
+        return changed;
+    }
+
+    private bool DestroyHorizontalBandInternal(int centerY, int radius)
+    {
+        bool changed = false;
+        for (int y = Mathf.Max(0, centerY-radius); y <= Mathf.Min(runtimeVisualTexture.height-1, centerY+radius); y++)
+        for (int x = 0; x < runtimeVisualTexture.width; x++)
+        {
+            var type = terrainTypeMask[x,y];
+            if (type != TerrainType.Base && type != TerrainType.Created && type != TerrainType.Cloud && type != TerrainType.Ice) continue;
+            solidMask[x,y] = false; terrainTypeMask[x,y] = TerrainType.Empty;
+            runtimeVisualTexture.SetPixel(x,y,Color.clear); runtimeCollisionTexture.SetPixel(x,y,Color.clear);
+            MarkDirtyPixelAndNeighbors(x,y); changed = true;
+        }
+        return changed;
+    }
+
     public bool CreateCircle(Vector2 worldCenter, int radiusPx)
     {
         return CreateCircle(worldCenter, radiusPx, TerrainType.Created, null);
@@ -598,10 +627,73 @@ public partial class TerrainManager : MonoBehaviour
             return;
         }
 
+        RefreshMaterialSurfaceArt();
         runtimeVisualTexture.Apply(false);
         runtimeCollisionTexture.Apply(false);
         RebuildDirtyChunks();
         TerrainChanged?.Invoke();
+    }
+
+    public bool CreateEarthMound(Vector2 point,IEnumerable<Collider2D> blocked)
+    {
+        if(!ObjectHeadCommonAuthority.CanEditTerrain || !EnsureInitialized())return false;
+        var art=ObjectHeadTerrainStyle.Load();if(art==null)return false;
+        var operation=TerrainEditOperation.Ellipse(TerrainEditOperationKind.CreateEarthMound,WorldToPixel(point),Mathf.RoundToInt(PixelsPerUnit*art.earthMoundSize.x),Mathf.RoundToInt(PixelsPerUnit*art.earthMoundSize.y),TerrainType.Created);
+        var exclusions=new List<int>();bool changed=CreateEarthMoundInternal(operation,blocked,exclusions,null);
+        ApplyTextureAndDirtyChunks(changed);PublishOperation(changed,operation.WithExclusions(exclusions));return changed;
+    }
+    private bool CreateEarthMoundInternal(TerrainEditOperation op,IEnumerable<Collider2D> blocked,List<int> exclusions,int[] replay)
+    {
+        int rx=Mathf.Clamp(op.radiusXPx,1,256),ry=Mathf.Clamp(op.radiusYPx,1,256),cursor=0;bool changed=false;
+        var art=ObjectHeadTerrainStyle.Load();if(art==null)return false;
+        for(int y=Mathf.Max(0,op.centerPixelY-Mathf.CeilToInt(ry*art.earthMoundDepth));y<=Mathf.Min(HeightPx-1,op.centerPixelY+ry);y++)
+        for(int x=Mathf.Max(0,op.centerPixelX-rx);x<=Mathf.Min(WidthPx-1,op.centerPixelX+rx);x++)
+        {
+            float nx=(x-op.centerPixelX)/(float)rx;
+            float top=art.earthMoundProfile.Evaluate(nx);
+            if(y>op.centerPixelY+top*ry || terrainTypeMask[x,y]!=TerrainType.Empty)continue;
+            int index=y*WidthPx+x;
+            if(replay!=null){while(cursor<replay.Length && index>=(long)replay[cursor]+replay[cursor+1])cursor+=2;if(cursor<replay.Length && index>=replay[cursor])continue;}
+            if(IsBlockedByCollider(PixelToWorld(new Vector2Int(x,y)),blocked)){RecordExcludedPixel(exclusions,index);continue;}
+            terrainTypeMask[x,y]=TerrainType.Created;solidMask[x,y]=true;runtimeVisualTexture.SetPixel(x,y,new Color32(150,91,45,255));runtimeCollisionTexture.SetPixel(x,y,Color.white);MarkDirtyPixelAndNeighbors(x,y);changed=true;
+        }
+        return changed;
+    }
+
+    public bool CreateRibbon(Vector2 start,Vector2 direction,float length,int radius,IEnumerable<Collider2D> blocked)
+    {
+        if(!ObjectHeadCommonAuthority.CanEditTerrain || !EnsureInitialized() || length<=0 || radius<=0)return false;
+        var operation=TerrainEditOperation.Bridge(WorldToPixel(start),direction,Mathf.RoundToInt(length*PixelsPerUnit),radius);
+        operation.kind=TerrainEditOperationKind.CreateRibbon;
+        var exclusions=new List<int>();bool changed=CreateRibbonInternal(operation,blocked,exclusions,null);
+        ApplyTextureAndDirtyChunks(changed);PublishOperation(changed,operation.WithExclusions(exclusions));return changed;
+    }
+    private bool CreateRibbonInternal(TerrainEditOperation operation,IEnumerable<Collider2D> blocked,List<int> exclusions,int[] replay)
+    {
+        Vector2 start=new Vector2(operation.centerPixelX,operation.centerPixelY);
+        Vector2 direction=new Vector2(operation.directionX,operation.directionY).normalized;
+        if(direction.sqrMagnitude<.5f)return false;
+        float length=Mathf.Clamp(operation.lengthPx,1,Mathf.Max(WidthPx,HeightPx)*2);
+        int radius=Mathf.Clamp(operation.thicknessPx,1,128),cursor=0;Vector2 end=start+direction*length;
+        int minX=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(start.x,end.x))-radius),maxX=Mathf.Min(WidthPx-1,Mathf.CeilToInt(Mathf.Max(start.x,end.x))+radius);
+        int minY=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(start.y,end.y))-radius),maxY=Mathf.Min(HeightPx-1,Mathf.CeilToInt(Mathf.Max(start.y,end.y))+radius);
+        bool changed=false;
+        for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++)
+        {
+            Vector2 delta=new Vector2(x,y)-start;
+            if((delta-direction*Mathf.Clamp(Vector2.Dot(delta,direction),0,length)).sqrMagnitude>radius*radius || terrainTypeMask[x,y]!=TerrainType.Empty)continue;
+            int index=y*WidthPx+x;
+            if(replay!=null)
+            {
+                while(cursor<replay.Length && index>=(long)replay[cursor]+replay[cursor+1])cursor+=2;
+                if(cursor<replay.Length && index>=replay[cursor])continue;
+            }
+            if(IsBlockedByCollider(PixelToWorld(new Vector2Int(x,y)),blocked)){RecordExcludedPixel(exclusions,index);continue;}
+            solidMask[x,y]=true;terrainTypeMask[x,y]=TerrainType.Created;
+            runtimeVisualTexture.SetPixel(x,y,new Color32(150,91,45,255));runtimeCollisionTexture.SetPixel(x,y,Color.white);
+            MarkDirtyPixelAndNeighbors(x,y);changed=true;
+        }
+        return changed;
     }
 
     public bool CreateBridge(Vector2 startWorld, Vector2 direction, float lengthWorldUnits, int thicknessPx)
@@ -647,6 +739,17 @@ public partial class TerrainManager : MonoBehaviour
         bool changed;
         switch (operation.kind)
         {
+            case TerrainEditOperationKind.CreateEarthMound:
+                changed=operation.radiusXPx>0 && operation.radiusYPx>0 && CreateEarthMoundInternal(operation,null,null,operation.excludedPixelRuns);
+                break;
+            case TerrainEditOperationKind.CreateRibbon:
+                changed=operation.lengthPx>0 && operation.thicknessPx>0 &&
+                    CreateRibbonInternal(operation,null,null,operation.excludedPixelRuns);
+                break;
+            case TerrainEditOperationKind.DestroyHorizontalBand:
+                changed = operation.radiusYPx > 0 && operation.radiusYPx <= runtimeVisualTexture.height &&
+                    DestroyHorizontalBandInternal(operation.centerPixelY, operation.radiusYPx);
+                break;
             case TerrainEditOperationKind.DestroyCircle:
                 changed = operation.radiusXPx > 0 &&
                           DestroyCircleInternal(centerWorld, operation.radiusXPx);
@@ -795,7 +898,7 @@ public partial class TerrainManager : MonoBehaviour
         int radius = Mathf.Max(1, radiusPx);
         int radiusSquared = radius * radius;
         bool changed = false;
-        int removed=0,cloudRemoved=0;
+        int removed=0,cloudRemoved=0,iceRemoved=0;
 
         for (int y = center.y - radius; y <= center.y + radius; y++)
         {
@@ -815,13 +918,13 @@ public partial class TerrainManager : MonoBehaviour
                 }
 
                 TerrainType currentType = terrainTypeMask[x, y];
-                if (currentType != TerrainType.Base && currentType != TerrainType.Created && currentType != TerrainType.Cloud)
+                if (currentType != TerrainType.Base && currentType != TerrainType.Created && currentType != TerrainType.Cloud && currentType != TerrainType.Ice)
                 {
                     continue;
                 }
 
                 solidMask[x, y] = false;
-                removed++;if(currentType==TerrainType.Cloud)cloudRemoved++;
+                removed++;if(currentType==TerrainType.Cloud)cloudRemoved++;if(currentType==TerrainType.Ice)iceRemoved++;
                 terrainTypeMask[x, y] = TerrainType.Empty;
                 runtimeVisualTexture.SetPixel(x, y, Color.clear);
                 runtimeCollisionTexture.SetPixel(x, y, Color.clear);
@@ -830,7 +933,7 @@ public partial class TerrainManager : MonoBehaviour
             }
         }
 
-        if(changed)ObjectHeadMicroParticles.TerrainDestroyed(worldCenter,radiusPx/(float)PixelsPerUnit,cloudRemoved>removed/2);
+        if(changed)ObjectHeadMicroParticles.TerrainDestroyed(worldCenter,radiusPx/(float)PixelsPerUnit,cloudRemoved>removed/2,iceRemoved>removed/2);
         return changed;
     }
 
@@ -864,7 +967,7 @@ public partial class TerrainManager : MonoBehaviour
         int radiusY = Mathf.Max(1, radiusYPx);
         Color fillColor = ColorForTerrainType(terrainType);
         var art=ObjectHeadPresentation.Load();
-        Sprite stamp=terrainType==TerrainType.Cloud?art?.cloudTerrainSprite:terrainType==TerrainType.Created?art?.dirtTerrainSprite:null;
+        Sprite stamp=null;
         bool changed = false;
         int exclusionCursor = 0;
 
@@ -976,6 +1079,7 @@ public partial class TerrainManager : MonoBehaviour
             return;
         }
 
+        RefreshMaterialSurfaceArt();
         runtimeVisualTexture.Apply(false);
         runtimeCollisionTexture.Apply(false);
         RebuildDirtyChunks();
@@ -1105,6 +1209,7 @@ public partial class TerrainManager : MonoBehaviour
         {
             case TerrainType.Created: return createdTerrainColor;
             case TerrainType.Cloud: return Color.white;
+            case TerrainType.Ice: return new Color32(116,211,234,255);
             case TerrainType.Indestructible: return indestructibleTerrainColor;
             case TerrainType.Base: return baseTerrainColor;
             default: return Color.clear;
@@ -1297,8 +1402,44 @@ public partial class TerrainManager : MonoBehaviour
         return false;
     }
 
+    private void RefreshMaterialSurfaceArt()
+    {
+        if(surfaceMaxX<surfaceMinX)return;
+        int minX=Mathf.Max(0,surfaceMinX-6),maxX=Mathf.Min(WidthPx-1,surfaceMaxX+6);
+        int minY=Mathf.Max(0,surfaceMinY-6),maxY=Mathf.Min(HeightPx-1,surfaceMaxY+6);
+        bool Empty(int x,int y)=>x<0 || y<0 || x>=WidthPx || y>=HeightPx || !solidMask[x,y];
+        for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++)
+        {
+            var type=terrainTypeMask[x,y];if(type!=TerrainType.Cloud && type!=TerrainType.Ice && type!=TerrainType.Created)continue;
+            bool rim=Empty(x-2,y)||Empty(x+2,y)||Empty(x,y-2)||Empty(x,y+2);
+            Color32 color;
+            if(rim)color=new Color32(31,48,53,255);
+            else if(type==TerrainType.Cloud)
+                color=Empty(x,y-5)?new Color32(210,225,222,255):new Color32(247,248,238,255);
+            else if(type==TerrainType.Created)
+            {
+                bool top=Empty(x,y+5),seam=(x+2*y)%83<2 && y%37<11;
+                int cellX=x/27,cellY=y/21,hash=cellX*73+cellY*37;
+                float dx=x%27-(8+hash%9),dy=y%21-(7+hash%5),stone=dx*dx/20f+dy*dy/9f;
+                bool rock=hash%3!=0 && stone<1.3f;
+                bool stratum=(y+x/19)%23<1 && x%37<22;
+                color=top?new Color32(190,131,68,255):rock?(stone> .8f?new Color32(84,63,44,255):new Color32(180,151,111,255)):
+                    seam||stratum?new Color32(108,62,32,255):new Color32(150,91,45,255);
+            }
+            else
+            {
+                bool glint=Empty(x,y+5) || ((x+3*y)%79<2 && y%43<17);
+                color=glint?new Color32(231,255,255,255):new Color32(116,211,234,255);
+            }
+            runtimeVisualTexture.SetPixel(x,y,color);MarkNetworkTileDirty(x,y);
+        }
+        surfaceMinX=surfaceMinY=int.MaxValue;surfaceMaxX=surfaceMaxY=-1;
+    }
+
     private void MarkDirtyPixelAndNeighbors(int x, int y)
     {
+        surfaceMinX=Mathf.Min(surfaceMinX,x);surfaceMinY=Mathf.Min(surfaceMinY,y);
+        surfaceMaxX=Mathf.Max(surfaceMaxX,x);surfaceMaxY=Mathf.Max(surfaceMaxY,y);
         MarkNetworkTileDirty(x, y);
         MarkDirtyChunkAtPixel(x, y);
         int localX = ((x % chunkSizePx) + chunkSizePx) % chunkSizePx;

@@ -9,7 +9,14 @@ public class GroundHazardZone : MonoBehaviour
     private const float MaxRunHeightDifference = 0.35f;
     private static Sprite whiteSprite;
     private Sprite artwork;
-    public void SetArtwork(Sprite sprite){artwork=sprite;RebuildSegments();}
+    private Color artworkTint = Color.white;
+
+    public void SetArtwork(Sprite sprite, Color? tint = null)
+    {
+        artwork = sprite;
+        artworkTint = tint ?? Color.white;
+        RebuildSegments();
+    }
 
     private readonly Dictionary<CharacterCombat, int> overlapCounts = new Dictionary<CharacterCombat, int>();
     private readonly Dictionary<CharacterCombat, int> lastDamagedTurn = new Dictionary<CharacterCombat, int>();
@@ -377,6 +384,7 @@ public class GroundHazardZone : MonoBehaviour
             artObject.transform.localScale = Vector3.one * scale;
             var renderer = artObject.GetComponent<SpriteRenderer>();
             renderer.sprite = artwork;
+            renderer.color = artworkTint;
             renderer.sortingOrder = 21;
             artworkObjects.Add(artObject);
         }

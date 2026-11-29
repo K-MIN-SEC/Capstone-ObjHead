@@ -4,5 +4,6 @@ public enum TerrainType
     Base,
     Created,
     Indestructible,
-    Cloud
+    Cloud,
+    Ice
 }

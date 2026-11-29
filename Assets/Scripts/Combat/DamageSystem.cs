@@ -7,13 +7,14 @@ public static class DamageSystem
 
     public static void ApplyExplosion(Vector2 center, CharacterCombat owner, float radius, int maxDamage, float knockbackForce, float fallbackHorizontalSign = 0f)
     {
-        if (radius <= 0f || maxDamage <= 0)
+        if (!ObjectHeadCommonAuthority.CanWrite || radius <= 0f || maxDamage <= 0)
         {
             return;
         }
 
         Collider2D[] hits = Physics2D.OverlapCircleAll(center, radius);
         HashSet<CharacterCombat> damagedCharacters = new HashSet<CharacterCombat>();
+        bool hitSomeone=false,hitOwner=false;
 
         for (int i = 0; i < hits.Length; i++)
         {
@@ -32,10 +33,13 @@ public static class DamageSystem
             Vector2 characterCenter = combat.KnockbackCenter;
             float falloff = CalculateExplosionFalloff(hit, center, characterCenter, radius);
             int damage = Mathf.CeilToInt(maxDamage * falloff);
+            if(damage>0){hitSomeone=true;if(combat==owner)hitOwner=true;}
 
             combat.ApplyExplosionKnockback(center, maxDamage);
             combat.TakeDamage(damage);
         }
+        // Contextual jokes follow the real result and replicate as ordinary confirmed cues.
+        ObjectHeadPresentation.Impact(hitOwner?115:hitSomeone?117:116,center,.15f);
     }
 
     public static float CalculateExplosionFalloff(Collider2D hit, Vector2 center, Vector2 fallbackPoint, float radius)

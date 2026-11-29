@@ -299,6 +299,8 @@ MonoBehaviour:
   jumpLand: {fileID: 6381737355608897979, guid: 97b6cd59389b79e488512a45ec611e4b, type: 3}
   bodyCharge: {fileID: 3879843724843913229, guid: 97b6cd59389b79e488512a45ec611e4b, type: 3}
   walkFramesPerSecond: 9
+  groundAnimationGraceSeconds: 0.12
+  walkReferenceSpeed: 2
   authoredSkillHeads:
   - {fileID: -3848456670787065621, guid: 1fa478e4191838145bb0243766e3dea6, type: 3}
   - {fileID: -5761958655382492125, guid: 1fa478e4191838145bb0243766e3dea6, type: 3}
@@ -552,7 +554,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0.34, z: 0}
-  m_LocalScale: {x: 0.14857142, y: 0.14857142, z: 0.14857142}
+  m_LocalScale: {x: 0.13175675, y: 0.13175675, z: 0.13175675}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7768304863777002209}

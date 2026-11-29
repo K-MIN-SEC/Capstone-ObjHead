@@ -124,6 +124,7 @@ public class TurnManager : MonoBehaviour
 
     private void Awake()
     {
+        if (GetComponent<ObjectHeadRoundEvents>() == null) gameObject.AddComponent<ObjectHeadRoundEvents>();
         ObjectHeadBalanceTable balance = ObjectHeadBalanceTable.Load();
         if (balance != null)
         {
@@ -238,7 +239,7 @@ public class TurnManager : MonoBehaviour
 
     public bool CanCharacterMove(TurnCharacterController character)
     {
-        if (networkStartPending || character == null || ObjectHeadCaptivity.Captured(character) || character != CurrentCharacter || isMatchOver || settlementTimeActive || resolvingTurnEnd)
+        if (networkStartPending || character == null || ObjectHeadCaptivity.Captured(character) || ObjectHeadLiquorStatus.PassedOut(character) || character != CurrentCharacter || isMatchOver || settlementTimeActive || resolvingTurnEnd)
         {
             return false;
         }
@@ -255,7 +256,7 @@ public class TurnManager : MonoBehaviour
 
     public bool CanCharacterFire(TurnCharacterController character)
     {
-        return !networkStartPending && character != null && !ObjectHeadCaptivity.Captured(character) &&
+        return !networkStartPending && character != null && !ObjectHeadCaptivity.Captured(character) && !ObjectHeadLiquorStatus.PassedOut(character) &&
                character == CurrentCharacter &&
                !isMatchOver &&
                !actionUsedThisTurn &&
@@ -369,7 +370,7 @@ public class TurnManager : MonoBehaviour
 
     public void EndTurn()
     {
-        if (isMatchOver || CurrentCharacter == null || CurrentCharacter.GetComponent<ObjectHeadCaptivity>()?.IsSkippingTurn==true)
+        if (isMatchOver || CurrentCharacter == null || CurrentCharacter.GetComponent<ObjectHeadCaptivity>()?.IsSkippingTurn==true || CurrentCharacter.GetComponent<ObjectHeadLiquorStatus>()?.IsSkippingTurn==true)
         {
             return;
         }
@@ -394,6 +395,7 @@ public class TurnManager : MonoBehaviour
         if(ObjectHeadCommonAuthority.CanWrite && !isMatchOver && CurrentCharacter==character && turnSerial==serial)
             AdvanceTurn();
     }
+    internal void CompleteStatusSkip(TurnCharacterController character,int serial)=>CompleteCapturedTurn(character,serial);
 
     public void RefreshCharactersFromScene()
     {
@@ -741,6 +743,7 @@ public class TurnManager : MonoBehaviour
         StopDamageSettlementRoutine();
         remainingTurnSeconds = turnDurationSeconds;
         remainingResidualSeconds = 0f;
+        GetComponent<ObjectHeadRoundEvents>()?.BeginRound(roundSerial);
         SetPhase(TurnPhase.Aiming);
 
         if (announceRound)

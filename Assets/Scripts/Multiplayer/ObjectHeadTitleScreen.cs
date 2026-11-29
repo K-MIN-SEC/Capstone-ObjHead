@@ -55,6 +55,8 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
     private bool localLobby;
     private int localSelectionPlayer;
     private ObjectHeadPlayerAssignment[] localPlayers;
+    private readonly System.Collections.Generic.HashSet<int> localReadyPlayers = new System.Collections.Generic.HashSet<int>();
+    public bool SelectionLocked => busy || (localLobby ? localReadyPlayers.Contains(localSelectionPlayer) : FindLocalPlayer()?.ready == true);
 
     [Header("Panels")]
     public GameObject mainMenuPanel;
@@ -373,6 +375,7 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
                 if (!(FindLocalPlayer()?.characters.SequenceEqual(selection) ?? false)) throw new TimeoutException("connection_help");
             }
             await network.SetReadyAsync(nextReady);
+            ObjectHeadCombatAudio.Play(nextReady?"ready":"unready",Vector2.zero,.5f);
         }, nextReady ? "status_readying" : "status_unreadying");
     }
 
@@ -385,7 +388,11 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
     private void LeaveRoom()
     {
         ObjectHeadTraining.Pending = false;
-        if (localLobby) { localLobby = false; RefreshAll(); return; }
+        if (localLobby)
+        {
+            localLobby = false; localReadyPlayers.Clear(); statusKey = "status_offline"; rawStatus = null;
+            RefreshAll(); if(frontEnd!=null)frontEnd.Show(frontEnd.home); return;
+        }
         Run(async () =>
         {
             await network.DisconnectAsync();
@@ -603,14 +610,15 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
                     playerIndex = p.playerIndex, allianceId = p.allianceId,
                     name = p.username,
                     detail = p.isAi ? L("ai_difficulty_" + p.aiDifficulty.ToString().ToLowerInvariant())
-                        : L(content.ValidSelection(p.characters, roomSize) ? "ready_state" : "not_ready_state"),
+                        : L(localReadyPlayers.Contains(p.playerIndex-1) ? "ready_state" : "not_ready_state"),
                     characters = p.characters
                 }).ToArray();
             DisplayRoster(localRoster, selectedMode);
-            readyButtonText.text = L("confirm_team");
+            readyButtonText.text = L(localReadyPlayers.Contains(localSelectionPlayer) ? "cancel_ready" : "ready");
             readyButton.interactable = !busy;
+            leaveRoomButton.interactable = !busy;
             startGameButton.gameObject.SetActive(true);
-            startGameButton.interactable = localPlayers.All(p => content.ValidSelection(p.characters, roomSize));
+            startGameButton.interactable = !busy && LocalTeamsReady();
             copyRoomCodeButton.gameObject.SetActive(false);
             if(aiRosterModeButton!=null)aiRosterModeButton.gameObject.SetActive(aiBattle);
             if(aiDifficultyButton!=null)aiDifficultyButton.gameObject.SetActive(aiBattle);
@@ -872,9 +880,10 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
 
     public void SelectCharacter(ObjectHeadCharacterKind kind)
     {
+        if (SelectionLocked) return;
         EnsureSelection();
         selection[selectedSlot] = kind;
-        if (localLobby) localPlayers[localSelectionPlayer].characters = Array.Empty<ObjectHeadCharacterKind>();
+        if (localLobby) SaveLocalSelection();
         if (!localLobby) Run(() => network.SetSelectionAsync(selection), "saving_team");
         RefreshAll();
     }
@@ -889,12 +898,12 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
             ObjectHeadCharacterDefinition definition = content.Character(selection[i]);
             slotPortraits[i].sprite = definition.portrait;
             slotLabels[i].text = L(definition.nameKey);
-            slotButtons[i].interactable = !busy;
+            slotButtons[i].interactable = !SelectionLocked;
             var outline = slotButtons[i].GetComponent<Outline>();
             if (outline != null) outline.enabled = i == selectedSlot;
         }
-        foreach (Button button in characterButtons) button.interactable = !busy;
-        characterBrowser?.Refresh(!busy);
+        foreach (Button button in characterButtons) button.interactable = !SelectionLocked;
+        characterBrowser?.Refresh(!SelectionLocked);
         selectionHint.text = string.Format(L("selection_hint"), selection.Length);
         characterDescription.text = selection.Length > 0 ? L(content.Character(selection[selectedSlot]).descriptionKey) : string.Empty;
         mapPreview.sprite = content.maps[selectedMap].preview;
@@ -907,6 +916,7 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
         bool training=ObjectHeadTraining.Pending;
         if(!training)ObjectHeadTraining.Pending = false;
         localLobby = true;
+        localReadyPlayers.Clear();
         localSelectionPlayer = 0;
         manualAiRosters.Clear();
         var rosterRandom=new System.Random(Environment.TickCount^roomSize^((int)selectedMode<<8));
@@ -994,12 +1004,24 @@ public sealed class ObjectHeadTitleScreen : MonoBehaviour
 
     private void ConfirmLocalTeam()
     {
-        ChangeLocalSelectionPlayer();
+        if(busy)return;
+        bool wasReady=localReadyPlayers.Contains(localSelectionPlayer);
+        if(localReadyPlayers.Contains(localSelectionPlayer))localReadyPlayers.Remove(localSelectionPlayer);
+        else
+        {
+            SaveLocalSelection();
+            if(content.ValidSelection(localPlayers[localSelectionPlayer].characters,roomSize))localReadyPlayers.Add(localSelectionPlayer);
+        }
+        RefreshAll();
+        ObjectHeadCombatAudio.Play(wasReady?"unready":"ready",Vector2.zero,.5f);
     }
+
+    private bool LocalTeamsReady() => localPlayers != null && localPlayers.All(p =>
+        content.ValidSelection(p.characters,roomSize) && (p.isAi || localReadyPlayers.Contains(p.playerIndex-1) || ObjectHeadTraining.Pending && p.playerIndex>1));
 
     private void StartLocalGame()
     {
-        if (localPlayers.Any(p => !content.ValidSelection(p.characters, roomSize))) return;
+        if (!LocalTeamsReady()) return;
         int seed = new System.Random().Next(1, int.MaxValue);
         var map = content.maps[selectedMapMode == ObjectHeadMapSelectionMode.Random ? seed % content.maps.Length : selectedMap];
         GameStartData.Apply(new GameStartData { localMatch = true, mode = selectedMode, playerCount = roomSize, players = localPlayers,

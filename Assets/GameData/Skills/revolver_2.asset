@@ -17,15 +17,18 @@ MonoBehaviour:
   descriptionKey: revolver_skill_2_description
   cooldown: 2
   settings:
+    statusDamage: 0
+    statusOwnTurns: 0
+    vacuum: {fileID: 0}
     resolveAtTurnEnd: 1
     straightShot: 0
     straightSpeed: 0
     healing: 28
     pullsTargets: 0
-    projectileSprite: {fileID: 0}
+    projectileSprite: {fileID: 5237981891611277612, guid: fdbb5d732639f0744a4ff292c95efe07, type: 3}
     effectType: 7
     headSprite: {fileID: -5954954950640897976, guid: 1a8dcc397eb235848baa318c14431fdb, type: 3}
-    projectileColor: {r: 1, g: 1, b: 1, a: 1}
+    projectileColor: {r: 0.3, g: 1, b: 0.4, a: 1}
     impactColor: {r: 1, g: 1, b: 1, a: 1}
     maxDamage: 0
     explosionRadiusWorld: 2.1
@@ -51,7 +54,7 @@ MonoBehaviour:
     zoneLengthWorld: 0
     zoneThicknessWorld: 0.2
     slowMultiplier: 1
-    projectileVisualDiameter: 0.58
+    projectileVisualDiameter: 0.35
     blinkBeforeEffect: 0
     blinkSeconds: 0.45
     blinkIntervalSeconds: 0.08

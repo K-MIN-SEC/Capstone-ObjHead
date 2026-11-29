@@ -111,7 +111,7 @@ public sealed class ObjectHeadLobbyRejection
 
 public static class ObjectHeadNetworkProtocol
 {
-    public const int ProtocolVersion = 7;
+    public const int ProtocolVersion = 12;
 
     public const long PlayerHello = 1;
     public const long LobbyState = 2;

@@ -19,6 +19,7 @@ public sealed class ObjectHeadAIPlanner
         public CommonHeadType commonType;
         public bool opensObstruction;
         public Vector2 progressTarget;
+        public bool tacticalUtility;
     }
     public Shot Best { get; private set; }
     public int Evaluated { get; private set; }
@@ -51,6 +52,7 @@ public sealed class ObjectHeadAIPlanner
     public IEnumerator Search(ObjectHeadAIDifficulty difficulty, Func<bool> canContinue,float budgetOverride=-1)
     {
         Best = default; Evaluated = 0;
+        if(originShift.sqrMagnitude<.001f && ObjectHeadAIUtility.TryBest(actor,characters,terrain,inventory,commonUse,out var utility))Best=utility;
         float deadline = Time.realtimeSinceStartup + (budgetOverride>0?budgetOverride:tuning.planningBudgetSeconds);
         int samples = tuning.PowerSamples(difficulty);
         var candidates=new List<Shot>();
@@ -64,20 +66,22 @@ public sealed class ObjectHeadAIPlanner
                 foreach(var choice in gourd.Choices.Where(c=>gourd.Remaining(c)!=0))
                 {
                     var common=choice.common!=CommonHeadType.None?ObjectHeadContent.Load().Common(choice.common):null;
-                    if(choice.source==null && common?.skill==null)continue;
-                    candidates.Add(new Shot{skill=index,settings=choice.source!=null?choice.Resolve():common.skill.Resolve(null),gourdChoice=choice.id});
+                    ObjectHeadSkillSettings borrowed;
+                    if(choice.source!=null)borrowed=choice.Resolve();
+                    else if(commonUse==null || !commonUse.TryGetAIProjectileSettings(choice.common,out borrowed))continue;
+                    candidates.Add(new Shot{skill=index,settings=borrowed,gourdChoice=choice.id});
                 }
             }
             else if(effect.effectType==SkillEffectType.GourdRefill)
             {
-                if(gourd!=null && gourd.Choices.Count(c=>gourd.Remaining(c)==0)>3)
+                if(gourd!=null && gourd.Choices.Count(c=>gourd.Remaining(c)==0)>3 && (!Best.valid || Best.score<8))
                     Best=new Shot{valid=true,skill=index,settings=effect,direction=Vector2.up,power=1,score=8};
             }
             else if(effect.effectType==SkillEffectType.GourdRandom)
             {
                 // Never inspect a future random outcome. It is only a last-resort gamble.
                 var enemy=characters.FirstOrDefault(c=>c!=null && !SameTeam(actor,c) && !c.GetComponent<CharacterCombat>().IsDead);
-                if(enemy!=null)Best=new Shot{valid=true,skill=index,settings=effect,direction=((Vector2)(enemy.transform.position-actor.transform.position)+Vector2.up*3).normalized,power=.7f,score=.6f};
+                if(enemy!=null && (!Best.valid || Best.score<.6f))Best=new Shot{valid=true,skill=index,settings=effect,direction=((Vector2)(enemy.transform.position-actor.transform.position)+Vector2.up*3).normalized,power=.7f,score=.6f};
             }
             else candidates.Add(new Shot{skill=index,settings=effect});
         }
@@ -89,9 +93,7 @@ public sealed class ObjectHeadAIPlanner
             {
                 CommonHeadType type=inventory.GetSlot(slot);
                 var definition=type!=CommonHeadType.None?catalog?.Common(type):null;
-                if(definition==null || definition.use!=ObjectHeadCommonUse.Projectile || definition.skill==null)continue;
-                var settings=definition.skill.Resolve(null);
-                settings.headSprite=definition.sprite;
+                if(definition==null || !commonUse.TryGetAIProjectileSettings(type,out var settings))continue;
                 // Interleave inventory with character skills so a time budget cannot
                 // always starve the common heads at the end of the catalogue.
                 candidates.Insert(Mathf.Min(commonCandidateCount*2+1,candidates.Count),
@@ -101,6 +103,7 @@ public sealed class ObjectHeadAIPlanner
         }
         foreach(var candidateShot in candidates)
         {
+            float candidateDeadline=Mathf.Min(deadline,Time.realtimeSinceStartup+Mathf.Max(.035f,tuning.planningBudgetSeconds/Mathf.Max(1,candidates.Count)));
             int skill=candidateShot.skill;
             if (candidateShot.commonType==CommonHeadType.None && selector.GetRemainingCooldown(skill) > 0) continue;
             var settings = candidateShot.settings;
@@ -129,8 +132,9 @@ public sealed class ObjectHeadAIPlanner
             // Bridge construction requires path planning, not ballistic firing.
             if (settings.effectType == SkillEffectType.CreateTerrainBridge) continue;
             bool healing = settings.effectType == SkillEffectType.HealBurst;
+            bool defensive=healing;
             var targets=characters.Where(c=>c!=null && c.GetComponent<CharacterCombat>()?.IsDead==false &&
-                (healing?SameTeam(actor,c):!SameTeam(actor,c)) &&
+                (defensive?SameTeam(actor,c):!SameTeam(actor,c)) &&
                 (!healing || c.GetComponent<CharacterCombat>().CurrentHp<c.GetComponent<CharacterCombat>().MaxHp))
                 .OrderBy(c=>Vector2.Distance(PlanningOrigin,c.transform.position)).ToArray();
             bool straight=settings.straightShot && candidateShot.commonType==CommonHeadType.None;
@@ -144,6 +148,7 @@ public sealed class ObjectHeadAIPlanner
                 var target=targets[sample.targetIndex];
                 if (!canContinue()) yield break;
                 Vector2 targetPoint = target.GetComponent<Collider2D>()?.bounds.center ?? target.transform.position;
+                if(settings.effectType==SkillEffectType.Teleport)targetPoint+=Vector2.right*Mathf.Sign(PlanningOrigin.x-targetPoint.x)*2.5f;
                 Vector2 direction = (targetPoint - PlanningOrigin).normalized;
                 bool reachable = true;
                 float speed = candidateShot.commonType!=CommonHeadType.None ? commonUse.AIThrowSpeed*power :
@@ -169,6 +174,7 @@ public sealed class ObjectHeadAIPlanner
                 {
                     yield return null;
                     if (Time.realtimeSinceStartup >= deadline) yield break;
+                    if (Time.realtimeSinceStartup >= candidateDeadline) break;
                 }
             }
         }
@@ -228,8 +234,7 @@ public sealed class ObjectHeadAIPlanner
             for(int slot=0;slot<CommonHeadInventory.SlotCount;slot++)
             {
                 var type=inventory.GetSlot(slot); var definition=catalog?.Common(type);
-                if(type==CommonHeadType.None || definition?.skill==null || definition.use!=ObjectHeadCommonUse.Projectile)continue;
-                var settings=definition.skill.Resolve(null); settings.headSprite=definition.sprite;
+                if(type==CommonHeadType.None || !commonUse.TryGetAIProjectileSettings(type,out var settings))continue;
                 if(DestructiveProgressRadius(settings,terrain.PixelsPerUnit)>0)
                     candidates.Add(new Shot{commonSlot=slot,commonType=type,settings=settings});
             }
@@ -285,22 +290,37 @@ public sealed class ObjectHeadAIPlanner
         if(radius<=0)return 0;
         float danger=Mathf.Max(settings.explosionRadiusWorld,DestructionRadius(settings,terrain.PixelsPerUnit))+
             ChainReach(settings)+.35f;
+        float escapeRisk=0;
+        var nav=new ObjectHeadAINavigation(actor,terrain);
+        bool trapped=!nav.CanStartToward(-1) && !nav.CanStartToward(1);
         foreach(var friendly in characters)
         {
             if(friendly==null || !SameTeam(actor,friendly) || friendly.GetComponent<CharacterCombat>()?.IsDead!=false)continue;
             var collider=friendly.GetComponent<Collider2D>();
             Vector2 point=collider!=null?collider.ClosestPoint(impact):(Vector2)friendly.transform.position;
-            if(Vector2.Distance(impact,point)<=danger)return 0;
+            if(Vector2.Distance(impact,point)<=danger)
+            {
+                if(friendly!=actor || !trapped)return 0;
+                float expected=settings.maxDamage*Mathf.Clamp01(1-Vector2.Distance(impact,point)/Mathf.Max(.05f,settings.explosionRadiusWorld));
+                if(settings.effectType==SkillEffectType.ChainExplosion)expected*=Mathf.Min(2,Mathf.Max(1,settings.chainCount));
+                if(expected+12>=friendly.GetComponent<CharacterCombat>().CurrentHp)return 0;
+                escapeRisk=expected*.45f;
+            }
             // Include the support immediately below the feet, not just damage radius.
             Vector2 foot=collider!=null?new Vector2(collider.bounds.center.x,collider.bounds.min.y-.2f):point;
-            if(Vector2.Distance(impact,foot)<=danger)return 0;
+            if(Vector2.Distance(impact,foot)<=danger)
+            {
+                if(friendly!=actor || !trapped)return 0;
+                Vector2 below=foot+Vector2.down*(danger+.3f);
+                if(!terrain.TryCheckTerrainHit(below,below+Vector2.down*6,out var safeFloor) || safeFloor.point.y<=terrain.TerrainOriginWorld.y+.65f)return 0;
+            }
         }
         float progress=ObstructionProgress(PlanningOrigin,target,impact,radius,point=>
         {
             var type=terrain.GetTerrainTypeWorld(point);
-            return terrain.IsSolidWorld(point) && (type==TerrainType.Base || type==TerrainType.Created || type==TerrainType.Cloud);
+            return terrain.IsSolidWorld(point) && (type==TerrainType.Base || type==TerrainType.Created || type==TerrainType.Cloud || type==TerrainType.Ice);
         });
-        return progress>.04f ? .5f+Mathf.Min(3f,progress*2f) : 0;
+        return progress>.04f ? Mathf.Max(0,.5f+Mathf.Min(3f,progress*2f)+(trapped?15:0)-escapeRisk) : 0;
     }
 
     public static float ObstructionProgress(Vector2 origin,Vector2 target,Vector2 impact,float radius,Func<Vector2,bool> removable)
@@ -309,7 +329,7 @@ public sealed class ObjectHeadAIPlanner
         if(radius<=0 || distance<.5f)return 0;
         Vector2 direction=delta/distance;
         float center=Vector2.Dot(impact-origin,direction);
-        if(center<.5f || center>distance || Vector2.Distance(impact,target)>=distance-.1f)return 0;
+        if(center<.15f || center>distance || Vector2.Distance(impact,target)>=distance-.1f)return 0;
         // The caller has traced a real first impact on a target-directed arc.
         // Count removable cells there; no value is awarded for empty air or a
         // surface behind the actor. Sample inside the guaranteed first-cut disk.
@@ -433,6 +453,7 @@ public sealed class ObjectHeadAIPlanner
 
     public float Score(ObjectHeadSkillSettings settings, Vector2 impact)
     {
+        if(settings.effectType==SkillEffectType.Teleport)return ObjectHeadAIUtility.TeleportScore(actor,characters,terrain,PlanningOrigin,impact);
         float score = 0;
         foreach (var target in characters)
         {
@@ -447,6 +468,12 @@ public sealed class ObjectHeadAIPlanner
             if(settings.effectType==SkillEffectType.RainbowSweep)falloff=Mathf.Abs(combat.KnockbackCenter.y-impact.y)<=radius?1:0;
             bool friendly = SameTeam(actor, target);
             float friendlyPenalty = target == actor ? tuning.selfDamagePenalty : tuning.friendlyFirePenalty;
+            if(settings.effectType==SkillEffectType.SmokeZone)
+            {
+                if(distance<=radius && !ObjectHeadSmokeZone.Contains(combat.KnockbackCenter))
+                    score+=(friendly?-friendlyPenalty:1f)*tuning.controlWeight*.8f;
+                continue;
+            }
             if (settings.effectType == SkillEffectType.HealBurst)
             {
                 if (distance <= radius) score += Mathf.Min(settings.healing, combat.MaxHp - combat.CurrentHp) *
@@ -454,6 +481,8 @@ public sealed class ObjectHeadAIPlanner
                 continue;
             }
             float damage = settings.maxDamage * falloff;
+            if (distance <= radius && settings.effectType == SkillEffectType.SojuBurst)
+                damage += settings.statusDamage * settings.statusOwnTurns;
             if (settings.effectType == SkillEffectType.Airstrike || settings.effectType == SkillEffectType.ChainExplosion)
                 damage *= Mathf.Min(2, Mathf.Max(1, settings.chainCount));
             float utility = Mathf.Min(combat.CurrentHp, damage);
@@ -467,6 +496,12 @@ public sealed class ObjectHeadAIPlanner
             if (distance <= radius && (settings.effectType == SkillEffectType.MagneticPulse ||
                 settings.effectType == SkillEffectType.Captivity || settings.effectType == SkillEffectType.CreateTerrainCircle))
                 utility += tuning.controlWeight;
+            if (distance <= radius && settings.effectType == SkillEffectType.WhiskyBurst)
+            {
+                // Whisky now impairs movement/aim for AI seats as well as human view.
+                int stacks=target.GetComponent<ObjectHeadLiquorStatus>()?.TipsyStacks??0;
+                utility += stacks>=3?0:tuning.controlWeight*(stacks==2?2.2f:stacks==1?1f:.65f);
+            }
             score += utility * (friendly ? -friendlyPenalty : 1f);
         }
         return score;

@@ -133,3 +133,51 @@ MonoBehaviour:
     scatter: 0.1
     spin: 210
     endScale: 0.15
+  - cue: 11
+    sprite: {fileID: -7953308783598450473, guid: 437a44bacbeff3e41b9caec8efb57cba, type: 3}
+    tint: {r: 0.55, g: 0.92, b: 1, a: 1}
+    count: 9
+    size: {x: 0.06, y: 0.15}
+    lifetime: {x: 0.3, y: 0.6}
+    speed: {x: 1, y: 3}
+    spread: 100
+    gravity: 5
+    scatter: 0.1
+    spin: 180
+    endScale: 0.5
+  - cue: 12
+    sprite: {fileID: 1080195110, guid: 437a44bacbeff3e41b9caec8efb57cba, type: 3}
+    tint: {r: 0.95, g: 0.98, b: 1, a: 1}
+    count: 5
+    size: {x: 0.12, y: 0.3}
+    lifetime: {x: 0.3, y: 0.6}
+    speed: {x: 0.3, y: 1}
+    spread: 120
+    gravity: 0
+    scatter: 0.1
+    spin: 140
+    endScale: 1.4
+  - cue: 9
+    sprite: {fileID: -7953308783598450473, guid: 437a44bacbeff3e41b9caec8efb57cba, type: 3}
+    tint: {r: 0.45, g: 0.85, b: 0.25, a: 1}
+    count: 10
+    size: {x: 0.06, y: 0.16}
+    lifetime: {x: 0.25, y: 0.55}
+    speed: {x: 1, y: 3}
+    spread: 100
+    gravity: 5
+    scatter: 0.1
+    spin: 240
+    endScale: 0.5
+  - cue: 10
+    sprite: {fileID: -7953308783598450473, guid: 437a44bacbeff3e41b9caec8efb57cba, type: 3}
+    tint: {r: 1, g: 0.7, b: 0.25, a: 1}
+    count: 10
+    size: {x: 0.06, y: 0.16}
+    lifetime: {x: 0.25, y: 0.55}
+    speed: {x: 1, y: 3}
+    spread: 100
+    gravity: 5
+    scatter: 0.1
+    spin: 240
+    endScale: 0.5

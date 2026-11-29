@@ -88,6 +88,16 @@ public class CommonHeadUseController : MonoBehaviour
     public float AIProjectileLifetime => projectileLifetime;
     public float AISpawnDistance => spawnDistanceFromCharacter;
     public float AIProjectileRadius => projectileRadius;
+    public bool TryGetAIProjectileSettings(CommonHeadType type,out ObjectHeadSkillSettings settings)
+    {
+        settings=default;var definition=ObjectHeadContent.Load()?.Common(type);
+        if(definition==null || definition.use!=ObjectHeadCommonUse.Projectile || type==CommonHeadType.Mobility)return false;
+        if(definition.skill!=null)settings=definition.skill.Resolve(null);
+        else if(type==CommonHeadType.Attack)settings=BuildAttackSettings(definition.sprite);
+        else if(type==CommonHeadType.TerrainCreation)settings=BuildTerrainSettings(definition.sprite);
+        else return false;
+        settings.headSprite=definition.sprite;settings.commonHeadTypeId=(int)type;return true;
+    }
 
     public bool HasCommonHeadInSlot(int slotIndex)
     {

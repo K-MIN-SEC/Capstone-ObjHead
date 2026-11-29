@@ -54,6 +54,9 @@ public class TurnCharacterController : MonoBehaviour
     private float fallDamageImmunityRemaining;
     private float groundedStabilityTimer;
     private float noFrictionTimer;
+    private TerrainManager surfaceTerrain;
+    public bool IsOnIce {get;private set;}
+    public const float IceAcceleration=6f,IceBraking=1.5f;
     private PhysicsMaterial2D originalColliderMaterial;
     private ObjectHeadVacuumDefinition hoverTuning;
     private float hoverRemaining,hoverClearance,hoverTargetY,hoverMinimumY;
@@ -79,7 +82,7 @@ public class TurnCharacterController : MonoBehaviour
         if(terrain!=null && terrain.TryCheckTerrainHit(foot,foot+Vector2.down*hoverTuning.groundProbe,out var floor))
             hoverTargetY=Mathf.Max(hoverMinimumY,floor.point.y+bodyCollider.bounds.extents.y+hoverClearance);
         var velocity=body.linearVelocity;
-        velocity.x=horizontalInput*moveSpeed*Mathf.Min(timedMoveSpeedMultiplier,hazardMoveSpeedMultiplier);
+        velocity.x=horizontalInput*moveSpeed*Mathf.Min(timedMoveSpeedMultiplier,hazardMoveSpeedMultiplier)*(GetComponent<ObjectHeadLiquorStatus>()?.MovementMultiplier??1f);
         velocity.y=Mathf.Clamp((hoverTargetY-body.position.y)*4,-hoverTuning.verticalSpeed,hoverTuning.verticalSpeed);
         body.linearVelocity=velocity;isGrounded=false;jumpRequested=false;jumpReleased=false;
         if(hoverRemaining<=0)BeginJetJumpFallDamageImmunity();
@@ -130,6 +133,10 @@ public class TurnCharacterController : MonoBehaviour
     public float NavigationMoveSpeed => moveSpeed;
     public float NavigationJumpSpeed => jumpForce;
     public float NavigationGravity => customGravity;
+    public float NavigationExternalGravity(float elapsed) => customGravity * (elapsed<gravityReturnDuration && gravityReturnDuration>0 ?
+        Mathf.Lerp(heldJumpGravityMultiplier,1f,elapsed/gravityReturnDuration) :
+        Mathf.Min(1f+Mathf.Max(0,elapsed-gravityReturnDuration)*fallGravityIncreasePerSecond,maxGravityMultiplier));
+    public float NavigationMaxFallSpeed => maxFallSpeed;
     public float NavigationHeldGravity => customGravity * heldJumpGravityMultiplier;
     public bool IsTurnAvailable => isActiveAndEnabled && gameObject.activeInHierarchy;
     public bool IgnoreFallDamageUntilGrounded => ignoreFallDamageUntilGrounded;
@@ -189,6 +196,7 @@ public class TurnCharacterController : MonoBehaviour
         isGrounded = CheckGrounded();
         UpdateFallDamageImmunity();
         UpdateNoFrictionTimer();
+        UpdateIceSurface();
         Vector2 velocity = body.linearVelocity;
         bool preserveExternalMotion = ShouldPreserveExternalMotion(velocity);
         bool canUseInput = hasControl && !preserveExternalMotion;
@@ -199,11 +207,12 @@ public class TurnCharacterController : MonoBehaviour
             if (canUseInput)
             {
                 float multiplier = Mathf.Min(timedMoveSpeedMultiplier, hazardMoveSpeedMultiplier);
-                velocity.x = horizontalInput * moveSpeed * multiplier;
+                float target=horizontalInput * moveSpeed * multiplier * (GetComponent<ObjectHeadLiquorStatus>()?.MovementMultiplier??1f);
+                velocity.x=IsOnIce?Mathf.MoveTowards(velocity.x,target,(Mathf.Abs(horizontalInput)>.01f?IceAcceleration:IceBraking)*Time.fixedDeltaTime):target;
             }
             else if (isGrounded)
             {
-                velocity.x = 0f;
+                velocity.x = IsOnIce?Mathf.MoveTowards(velocity.x,0,IceBraking*Time.fixedDeltaTime):0f;
             }
         }
 
@@ -269,7 +278,7 @@ public class TurnCharacterController : MonoBehaviour
             return;
         }
 
-        if (noFrictionTimer <= 0f)
+        if (noFrictionTimer <= 0f && bodyCollider.sharedMaterial != noFrictionMaterial)
         {
             originalColliderMaterial = bodyCollider.sharedMaterial;
         }
@@ -449,6 +458,23 @@ public class TurnCharacterController : MonoBehaviour
         {
             timedMoveSpeedMultiplier = 1f;
         }
+    }
+
+    private void UpdateIceSurface()
+    {
+        IsOnIce=false;
+        if(surfaceTerrain==null)surfaceTerrain=FindAnyObjectByType<TerrainManager>();
+        if(isGrounded && surfaceTerrain!=null && bodyCollider!=null)
+        {
+            var bounds=bodyCollider.bounds;
+            for(int i=-1;i<=1 && !IsOnIce;i++)
+            {
+                var from=new Vector2(bounds.center.x+i*bounds.extents.x*.65f,bounds.min.y+.04f);
+                IsOnIce=surfaceTerrain.TryCheckTerrainHit(from,from+Vector2.down*(groundCheckDistance+.16f),out var hit) && hit.terrainType==TerrainType.Ice;
+            }
+        }
+        if(IsOnIce && bodyCollider!=null)bodyCollider.sharedMaterial=GetNoFrictionMaterial();
+        else if(noFrictionTimer<=0)RestoreColliderFriction();
     }
 
     private void UpdateNoFrictionTimer()

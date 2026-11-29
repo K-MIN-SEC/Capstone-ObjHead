@@ -24,12 +24,16 @@ public enum SkillEffectType
     GourdRandom,
     GourdRefill,
     GourdSelect,
-    RainbowSweep
+    RainbowSweep,
+    SojuBurst,
+    WhiskyBurst
 }
 
 [System.Serializable]
 public struct ObjectHeadSkillSettings
 {
+    public int statusDamage;
+    public int statusOwnTurns;
     public ObjectHeadVacuumDefinition vacuum;
     [Tooltip("Mark the impact point, then resolve after residual movement and before HP settlement.")]
     public bool resolveAtTurnEnd;
@@ -541,9 +545,6 @@ public class DemoSkillSelector : MonoBehaviour
             if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) SetSkillIndex(0);
             if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) SetSkillIndex(1);
             if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) SetSkillIndex(2);
-            if (keyboard.f1Key.wasPressedThisFrame) SetCharacterKind(ObjectHeadCharacterKind.Bulb);
-            if (keyboard.f2Key.wasPressedThisFrame) SetCharacterKind(ObjectHeadCharacterKind.Seed);
-            if (keyboard.f3Key.wasPressedThisFrame) SetCharacterKind(ObjectHeadCharacterKind.Bomb);
         }
 
         if (ObjectHeadGamepadInput.WasPreviousWeaponPressed())
@@ -559,9 +560,6 @@ public class DemoSkillSelector : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) SetSkillIndex(0);
         if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SetSkillIndex(1);
         if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SetSkillIndex(2);
-        if (Input.GetKeyDown(KeyCode.F1)) SetCharacterKind(ObjectHeadCharacterKind.Bulb);
-        if (Input.GetKeyDown(KeyCode.F2)) SetCharacterKind(ObjectHeadCharacterKind.Seed);
-        if (Input.GetKeyDown(KeyCode.F3)) SetCharacterKind(ObjectHeadCharacterKind.Bomb);
 #endif
     }
 

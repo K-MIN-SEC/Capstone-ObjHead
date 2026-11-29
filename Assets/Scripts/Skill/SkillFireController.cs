@@ -269,6 +269,8 @@ public class SkillFireController : MonoBehaviour
             : Mathf.Max(1f, fallbackPixelsPerUnit);
     }
 
+    public float SeedVineLength(float charge)=>Mathf.Lerp(minVineLengthWorld,maxVineLengthWorld,Mathf.Clamp01(charge));
+
     private IEnumerator GrowSeedVineRoutine(
         Vector2 direction,
         float charge01,
@@ -301,70 +303,9 @@ public class SkillFireController : MonoBehaviour
         Vector2 startPosition = center +
             direction * (boundaryDistance + vineStartForwardOffsetWorld + vineStartSurfaceClearanceWorld);
 
-        float remainingLength = Mathf.Lerp(
-            minVineLengthWorld,
-            maxVineLengthWorld,
-            Mathf.Clamp01(charge01));
-        int seed = TerrainGrowthSeedUtility.Build(
-            ownerCombat,
-            turnManager,
-            settings.skillId,
-            settings.commonHeadTypeId,
-            startPosition);
-        System.Random random = new System.Random(seed);
-        Vector2 perpendicular = new Vector2(-direction.y, direction.x);
-        Bounds terrainBounds = terrain.GetTerrainBounds();
-        float travelledDistance = 0f;
-        int stampsSinceRebuild = 0;
-        float lastRebuildTime = Time.time;
-
-        Debug.Log(
-            $"Seed vine seed={seed}, start={startPosition}, direction={direction}, " +
-            $"length={remainingLength:0.##}.");
-
-        while (remainingLength > 0f)
-        {
-            Vector2 samplePosition =
-                startPosition +
-                direction * travelledDistance +
-                perpendicular * ((float)random.NextDouble() - 0.5f) * 0.025f;
-            if (!terrainBounds.Contains(samplePosition))
-            {
-                Debug.Log($"Seed vine stopped at terrain texture bounds: {samplePosition}.");
-                break;
-            }
-
-            bool insideExistingTerrain = terrain.IsSolidWorld(samplePosition);
-            if (!insideExistingTerrain)
-            {
-                Collider2D[] blockedCharacters = FindLivingCharacterColliders();
-                if (terrain.CreateCircleDeferred(
-                    samplePosition,
-                    vineSegmentRadiusPx,
-                    TerrainType.Created,
-                    blockedCharacters))
-                {
-                    stampsSinceRebuild++;
-                    StartCoroutine(ShowVineGrowthMarker(samplePosition));
-                }
-            }
-
-            if (stampsSinceRebuild >= Mathf.Max(1, colliderRebuildEveryNStamps) ||
-                Time.time - lastRebuildTime >= colliderRebuildMaxInterval)
-            {
-                terrain.FlushDeferredTerrainChanges();
-                stampsSinceRebuild = 0;
-                lastRebuildTime = Time.time;
-            }
-
-            float stepCost = vineSegmentSpacingWorld *
-                (insideExistingTerrain ? Mathf.Max(1f, terrainPassLengthMultiplier) : 1f);
-            remainingLength -= stepCost;
-            travelledDistance += vineSegmentSpacingWorld;
-            yield return new WaitForSeconds(vineGrowthIntervalSeconds);
-        }
-
-        terrain.FlushDeferredTerrainChanges();
+        if(terrain.CreateRibbon(startPosition,direction,SeedVineLength(charge01),vineSegmentRadiusPx,FindLivingCharacterColliders()))
+            ObjectHeadPresentation.Impact(22,startPosition+direction*SeedVineLength(charge01)*.5f,.6f);
+        yield return new WaitForSeconds(.18f);
         characterVisual?.RestoreAfterChargeCancel();
         turnManager?.NotifyActionResolved();
     }

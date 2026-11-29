@@ -368,12 +368,14 @@ public sealed class ObjectHeadGameplayBridge : MonoBehaviour
                     hostStartPending=message.networkStartPending;
                     ReceivedTurnStateCount++;
                     ApplyCommonState(message);
+                    turnManager.GetComponent<ObjectHeadRoundEvents>()?.ApplyReplica(message.eventRound,message.roundEvent);
                     foreach (var state in message.combatStates ?? Array.Empty<ObjectHeadCombatState>())
                         if (charactersById.TryGetValue(state.characterId, out var target))
                         {
                             target.GetComponent<CharacterCombat>().ApplyNetworkHealth(state.hp, state.pending,state.shield);
                             target.GetComponent<ObjectHeadGourd>()?.Apply(state.gourdCharges);
                             ObjectHeadCaptivity.ApplyReplica(target,state.captiveTurns);
+                            ObjectHeadLiquorStatus.ApplyReplica(target,state.sojuTurns,state.sojuDamage,state.tipsyTurns,state.tipsyStacks);
                         }
                     if (message.matchOver) turnManager.ApplyNetworkMatchResult(message.winner);
                     else turnManager.ApplyAuthoritativeTurnState(
@@ -406,7 +408,7 @@ public sealed class ObjectHeadGameplayBridge : MonoBehaviour
                 if (!network.IsHost && senderUserId == network.HostUserId &&
                     Finite(message.positionX) && Finite(message.positionY) && Finite(message.radius) && message.radius >= 0)
                     ObjectHeadPresentation.PresentConfirmedImpact(message.skillId,
-                        new Vector2(message.positionX,message.positionY),message.radius);
+                        new Vector2(message.positionX,message.positionY),message.radius,message.feedbackStrength);
                 break;
 
             case ObjectHeadGameplayMessageKind.EndTurnRequest:
@@ -421,13 +423,13 @@ public sealed class ObjectHeadGameplayBridge : MonoBehaviour
         }
     }
 
-    private void HandleConfirmedImpact(int skillId, Vector2 point, float radius)
+    private void HandleConfirmedImpact(int skillId, Vector2 point, float radius,float strength)
     {
         if (network == null || !network.IsHost) return;
         Send(new ObjectHeadGameplayMessage
         {
             kind=ObjectHeadGameplayMessageKind.ImpactPresentation, messageId=NextMessageId(),
-            skillId=skillId,positionX=point.x,positionY=point.y,radius=radius
+            skillId=skillId,positionX=point.x,positionY=point.y,radius=radius,feedbackStrength=strength
         },ObjectHeadNetworkProtocol.GameplayEvent);
     }
 
@@ -557,6 +559,8 @@ public sealed class ObjectHeadGameplayBridge : MonoBehaviour
         Send(new ObjectHeadGameplayMessage
         {
             kind = ObjectHeadGameplayMessageKind.TurnState,
+            eventRound=turnManager.GetComponent<ObjectHeadRoundEvents>()?.EventRound??0,
+            roundEvent=(int)(turnManager.GetComponent<ObjectHeadRoundEvents>()?.Kind??ObjectHeadRoundEventKind.None),
             stateSequence=++hostStateSequence,
             projectiles=FindObjectsByType<SkillProjectile>(FindObjectsSortMode.None).Where(p=>p.IsFlying).Select(p=>p.CaptureNetworkState()).ToArray(),
             inventoryStates=(startData.players ?? Array.Empty<ObjectHeadPlayerAssignment>()).Select(p=>new ObjectHeadInventoryState{
@@ -576,6 +580,10 @@ public sealed class ObjectHeadGameplayBridge : MonoBehaviour
                 aimY=pair.Value.GetComponent<AimController>().AimDirection.y,
                 gourdCharges=pair.Value.GetComponent<ObjectHeadGourd>()?.Capture(),
                 captiveTurns=pair.Value.GetComponent<ObjectHeadCaptivity>()?.RemainingOwnTurns??0,
+                sojuTurns=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.SojuTurns??0,
+                sojuDamage=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.SojuDamage??0,
+                tipsyTurns=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.TipsyTurns??0,
+                tipsyStacks=pair.Value.GetComponent<ObjectHeadLiquorStatus>()?.TipsyStacks??0,
                 pending=pair.Value.GetComponent<CharacterCombat>().PendingDamage,shield=pair.Value.GetComponent<CharacterCombat>().ShieldAbsorption,
                 x=pair.Value.transform.position.x,y=pair.Value.transform.position.y,
                 vx=pair.Value.GetComponent<Rigidbody2D>().linearVelocity.x,

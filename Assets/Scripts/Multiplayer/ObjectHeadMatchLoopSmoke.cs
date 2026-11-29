@@ -311,6 +311,17 @@ public sealed class ObjectHeadMatchLoopSmoke : MonoBehaviour
             yield break;
         }
         var roster = catalog.DefaultSelection(2);
+        string requestedRoster=Arg("-objectHeadLoopRoster");
+        if(!string.IsNullOrWhiteSpace(requestedRoster))
+        {
+            var names=requestedRoster.Split(',');
+            if(!Check(names.Length==roster.Length,"requested roster matches mode slots"))yield break;
+            for(int i=0;i<names.Length;i++)
+            {
+                if(!Check(Enum.TryParse(names[i],true,out ObjectHeadCharacterKind kind) && catalog.Character(kind)!=null,"requested character exists"))yield break;
+                roster[i]=kind;
+            }
+        }
         GameStartData.Apply(new GameStartData
         {
             localMatch = true, mode = ObjectHeadMatchMode.Duel, playerCount = 2,

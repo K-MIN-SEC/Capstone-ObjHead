@@ -165,10 +165,10 @@ TextureImporter:
       name: KettleHeads_0
       rect:
         serializedVersion: 2
-        x: 149
-        y: 85
-        width: 522
-        height: 525
+        x: 230
+        y: 38
+        width: 270
+        height: 592
       alignment: 9
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -187,10 +187,10 @@ TextureImporter:
       name: KettleHeads_1
       rect:
         serializedVersion: 2
-        x: 824
-        y: 85
-        width: 593
-        height: 527
+        x: 955
+        y: 34
+        width: 261
+        height: 649
       alignment: 9
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -209,10 +209,10 @@ TextureImporter:
       name: KettleHeads_2
       rect:
         serializedVersion: 2
-        x: 1581
-        y: 84
-        width: 454
-        height: 528
+        x: 1606
+        y: 42
+        width: 403
+        height: 585
       alignment: 9
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}

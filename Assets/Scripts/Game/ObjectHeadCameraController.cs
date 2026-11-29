@@ -97,6 +97,8 @@ public class ObjectHeadCameraController : MonoBehaviour
     {
         targetCamera = GetComponent<Camera>();
         targetCamera.orthographic = true;
+        if (GetComponent<ObjectHeadTipsyView>() == null && ObjectHeadNetworkManager.Instance?.IsDedicatedWorker != true)
+            gameObject.AddComponent<ObjectHeadTipsyView>();
     }
 
     private void Start()

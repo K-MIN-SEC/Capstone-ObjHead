@@ -179,6 +179,16 @@ public class CharacterCombat : MonoBehaviour
         return restored;
     }
 
+    public void ApplyStatusDamage(int amount)
+    {
+        if (UseExternalHealth || !ObjectHeadCommonAuthority.CanWrite || isDead || amount <= 0) return;
+        int damage = Mathf.Max(0, amount - shieldAbsorption);
+        shieldAbsorption = 0;
+        if (damage <= 0) return;
+        ShowDamagePopup(damage);
+        ApplyDamageNow(damage);
+    }
+
     private int shieldAbsorption;
     public int ShieldAbsorption=>shieldAbsorption;
     public void GrantShield(int amount){if(!UseExternalHealth && !isDead)shieldAbsorption=Mathf.Max(shieldAbsorption,Mathf.Max(0,amount));}
@@ -230,7 +240,7 @@ public class CharacterCombat : MonoBehaviour
 
         turnController?.PreserveExternalMotion(knockbackControlLockSeconds);
         turnController?.SuppressGroundFriction(knockbackNoFrictionSeconds);
-        body.AddForce(force / knockbackResistance, ForceMode2D.Impulse);
+        body.AddForce(force * ObjectHeadRoundEvents.KnockbackMultiplier / knockbackResistance, ForceMode2D.Impulse);
     }
 
     public void ApplyExplosionKnockback(Vector2 explosionCenterWorld, float maxDamage)
@@ -276,7 +286,7 @@ public class CharacterCombat : MonoBehaviour
         turnController?.PreserveExternalMotion(knockbackControlLockSeconds);
         turnController?.SuppressGroundFriction(knockbackNoFrictionSeconds);
 
-        Vector2 velocity = body.linearVelocity + direction * knockbackSpeedUnitsPerSecond;
+        Vector2 velocity = body.linearVelocity + direction * knockbackSpeedUnitsPerSecond * ObjectHeadRoundEvents.KnockbackMultiplier;
         float maxExplosionVelocityCapUnits = maxExplosionKnockbackPxPerSecond / pixelsPerUnit;
         body.linearVelocity = Vector2.ClampMagnitude(velocity, maxExplosionVelocityCapUnits);
     }
@@ -295,6 +305,7 @@ public class CharacterCombat : MonoBehaviour
         }
 
         isDead = true;
+        ObjectHeadComicCaption.Show(KnockbackCenter, "털썩!", "THUD!", new Color(1f,.87f,.65f));
         currentHp = 0;
         pendingDamage = 0;
         if (updateHealthLabelImmediately)

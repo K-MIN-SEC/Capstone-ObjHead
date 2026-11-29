@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public enum ObjectHeadMicroCue { Debris, Dust, Step, Jump, Land, Launch, Hit, Water, EraserCrumb }
+public enum ObjectHeadMicroCue { Debris, Dust, Step, Jump, Land, Launch, Hit, Water, EraserCrumb, BottleGreen, BottleAmber, IceShard, CloudPuff }
 
 [Serializable]
 public sealed class ObjectHeadMicroProfile

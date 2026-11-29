@@ -5,7 +5,9 @@ using UnityEngine;
 public sealed class ObjectHeadSkillPresentation
 {
     public int skillId;
+    public bool explosive;
     public Sprite zoneSprite;
+    public Color zoneTint = Color.white;
     public GameObject launchPrefab;
     public GameObject flightPrefab;
     public GameObject impactPrefab;
@@ -18,7 +20,16 @@ public sealed class ObjectHeadSkillPresentation
 [CreateAssetMenu(menuName="Object Head/Skill Presentation")]
 public sealed class ObjectHeadPresentation : ScriptableObject
 {
-    public static event Action<int,Vector2,float> ImpactCommitted;
+    [Header("Explosion strength: damage / terrain radius / blast radius")]
+    public Vector3 impactReference = new Vector3(90,2.5f,3);
+    public Vector3 impactWeights = new Vector3(.55f,.3f,.15f);
+    public Vector2 explosionImpulse = new Vector2(.045f,.22f);
+    public Vector2 explosionEffectScale = new Vector2(.4f,.75f);
+    [HideInInspector] public int viewImpactRevision;
+    [Range(0,1)] public float smallExplosionThreshold=.3f;
+    public string smallExplosionCaption="POP!",largeExplosionCaption="BOOM!";
+    [Min(.1f)] public float knockoutCueSeconds=.85f;
+    public static event Action<int,Vector2,float,float> ImpactCommitted;
     public static event Action<Vector2,float,float> ImpactPresented;
     public Sprite smokeSprite,cloudTerrainSprite,dirtTerrainSprite,airstrikeBombSprite;
     [Header("Helicopter support (visual-only; one final authoritative damage event)")]
@@ -71,6 +82,7 @@ public sealed class ObjectHeadPresentation : ScriptableObject
     [Min(1)] public int maximumEffects = 48;
     private static ObjectHeadPresentation loaded;
     private static int activeEffects;
+    private static readonly System.Random CaptionRandom = new System.Random();
     [Header("Eraser (cosmetic only)")]
     [Min(.1f)] public float eraserSweepSeconds=.7f;
     [Min(.1f)] public float eraserVisualSize=1.1f;
@@ -80,7 +92,10 @@ public sealed class ObjectHeadPresentation : ScriptableObject
     public static void Launch(int id, Transform projectile)
     {
         if(ObjectHeadNetworkManager.Instance?.IsDedicatedWorker==true)return;
-        ObjectHeadCombatAudio.Play(id == 41 ? "shot" : "throw", projectile.position);
+        ObjectHeadCombatAudio.Play(LaunchCue(id), projectile.position);
+        if (id == 42 || id == 43)
+            ObjectHeadComicCaption.Show(projectile.position, "피융!", "FWIP!",
+                id == 42 ? new Color(.4f, 1f, .5f) : new Color(1f, .4f, .25f));
         var library=Load(); var profile=library != null ? library.Find(id) : null;
         if(profile==null)return;
         Spawn(profile.launchPrefab,projectile.position,1);
@@ -92,26 +107,36 @@ public sealed class ObjectHeadPresentation : ScriptableObject
         }
     }
 
-    public static bool Impact(int id, Vector2 point, float radius)
+    public static bool Impact(int id, Vector2 point, float radius,float strength=-1)
     {
         if(ObjectHeadCommonAuthority.Online)
         {
-            if(ObjectHeadCommonAuthority.CanWrite)ImpactCommitted?.Invoke(id,point,radius);
+            if(ObjectHeadCommonAuthority.CanWrite)ImpactCommitted?.Invoke(id,point,radius,strength);
             if (!ObjectHeadCommonAuthority.CanWrite || ObjectHeadCommonAuthority.IsDedicatedMatch) return true;
         }
-        return PresentConfirmedImpact(id,point,radius);
+        return PresentConfirmedImpact(id,point,radius,strength);
     }
-    public static bool PresentConfirmedImpact(int id,Vector2 point,float radius)
+    public static bool PresentConfirmedImpact(int id,Vector2 point,float radius,float strength=-1)
     {
         if(ObjectHeadNetworkManager.Instance?.IsDedicatedWorker==true)return true;
         var library=Load(); var profile=library != null ? library.Find(id) : null;
         if(profile==null)return false;
-        ObjectHeadCombatAudio.Play(ObjectHeadCombatAudio.ImpactCue(id),point);
+        bool explosion=IsExplosion(id);
+        strength=!float.IsNaN(strength) && !float.IsInfinity(strength) && strength>=0?Mathf.Clamp01(strength):ResolveImpactStrength(id,radius);
+        ObjectHeadCombatAudio.Play(ObjectHeadCombatAudio.ImpactCue(id),point,explosion?Mathf.Lerp(.65f,1f,strength):1f);
+        if (id >= 61 && id <= 63)
+            ObjectHeadMicroParticles.Emit(id == 61 ? ObjectHeadMicroCue.BottleGreen : ObjectHeadMicroCue.BottleAmber,point,Vector2.up);
+        string caption=explosion?ExplosionCaption(strength):ImpactCaption(id,PlayerPrefs.GetInt("ObjectHead.Language",0)==0);
+        if(!string.IsNullOrEmpty(caption))ObjectHeadComicCaption.Show(point,caption,caption,
+            id==23 || id==42 || id==62 ? new Color(.6f,1f,.5f) : id==112 ? new Color(.4f,.95f,1f) : new Color(1f,.85f,.4f),explosion?strength:-1);
+        if(id==42 || id==62)ObjectHeadCombatAudio.Play("heal_chime",point,.55f);
+        if(id==63)ObjectHeadCombatAudio.Play("wobble",point,.65f);
+        if(id==114)ObjectHeadActionCues.Show(ObjectHeadActionCues.Load()?.refillPrefab,point);
         if(profile.impactPrefab!=null)
-            Spawn(profile.impactPrefab,point,Mathf.Max(.3f,radius)*profile.impactScale);
+            Spawn(profile.impactPrefab,point,Mathf.Max(.3f,radius)*profile.impactScale*(explosion?Mathf.Lerp(library.explosionEffectScale.x,library.explosionEffectScale.y,strength):1f));
         // Reuse the game's hand-drawn hit fragments for weightier impacts.
         // This remains cosmetic and is emitted only after a confirmed collision.
-        float impulse = FeedbackImpulse(id, radius, profile.cameraImpulse);
+        float impulse = explosion?Mathf.Lerp(library.explosionImpulse.x,library.explosionImpulse.y,strength):FeedbackImpulse(id, radius, profile.cameraImpulse);
         if(impulse>=.05f) ObjectHeadImpactAccent.Show(point,impulse);
         if(impulse>=.1f)
             ObjectHeadMicroParticles.Emit(ObjectHeadMicroCue.Hit,point,Vector2.up,
@@ -127,6 +152,68 @@ public sealed class ObjectHeadPresentation : ScriptableObject
         if (id >= 11 && id <= 13) return Mathf.Max(authored, .055f);
         if (id == 41) return Mathf.Max(authored, .075f);
         return authored;
+    }
+
+    public static bool IsExplosion(int id)=>Load()?.Find(id)?.explosive==true;
+    public static float ImpactPower(int damage,float radius,float terrainRadiusWorld)
+    {
+        var art=Load();if(art==null)return 0;
+        var reference=art.impactReference;var weights=art.impactWeights;
+        float total=Mathf.Max(.001f,weights.x+weights.y+weights.z);
+        return Mathf.Clamp01((weights.x*Mathf.Clamp01(damage/Mathf.Max(.001f,reference.x))+
+            weights.y*Mathf.Clamp01(terrainRadiusWorld/Mathf.Max(.001f,reference.y))+
+            weights.z*Mathf.Clamp01(radius/Mathf.Max(.001f,reference.z)))/total);
+    }
+    public static float ImpactPower(ObjectHeadSkillSettings skill,int pixelsPerUnit)=>ImpactPower(skill.maxDamage,skill.explosionRadiusWorld,skill.terrainRadiusPx/(float)Mathf.Max(1,pixelsPerUnit));
+    public static string ExplosionCaption(float strength)
+    {var art=Load();return art==null?string.Empty:strength<art.smallExplosionThreshold?art.smallExplosionCaption:art.largeExplosionCaption;}
+    private static float ResolveImpactStrength(int id,float radius)
+    {
+        var catalog=ObjectHeadContent.Load();int ppu=UnityEngine.Object.FindAnyObjectByType<TerrainManager>()?.PixelsPerUnit??32;
+        if(catalog!=null)
+        {
+            foreach(var character in catalog.characters)
+            {
+                var selector=character.prefab!=null?character.prefab.GetComponent<DemoSkillSelector>():null;
+                if(selector==null)continue;
+                for(int i=0;i<3;i++){var settings=selector.GetSkillSettings(i);if(settings.skillId==id)return ImpactPower(settings,ppu);}
+            }
+            foreach(var common in catalog.commonHeads)
+                if(common.skill!=null && common.skill.settings.skillId==id)return ImpactPower(common.skill.Resolve(null),ppu);
+        }
+        return ImpactPower(0,radius,0);
+    }
+
+    public static string LaunchCue(int id)=>id==41?"shot":id==42 || id==43?"flare":"throw";
+    public static string ImpactCaption(int id,bool korean)
+    {
+        switch(id)
+        {
+            case 11: case 61: return korean?"쨍그랑!":"CRASH!";
+            case 12: case 23: return korean?"파지직!":"BZZT!";
+            case 13: return korean?"번쩍!":"FLASH!";
+            case 21: case 22: return korean ? "흙흙~" : "RUMBLE!";
+            case 102: return korean ? "뭉게뭉게~" : "POOF!";
+            case 105: return korean ? "미끌미끌~" : "CRACK!";
+            case 31: case 101: return "BOOM!";
+            case 32: case 43: case 111: return "BOOM!";
+            case 33: return "BOOM!";
+            case 41: return korean?"탕!":"BANG!";
+            case 42: return korean ? "치유!" : "PING!";
+            case 62:
+            case 104:
+                if (!korean) return "PING!";
+                // Presentation randomness is independent of Unity's gameplay RNG.
+                return CaptionRandom.Next(2) == 0 ? "꿀꺽꿀꺽.." : "캬아~";
+            case 51: case 52: case 107: return korean ? "위이이잉!" : "FWOOSH!";
+            case 63: return korean ? "헤롱헤롱~" : "WOOZY!";
+            case 106: case 108: return korean?"철컥!":"CLANK!";
+            case 110: return korean ? "짠!" : "ZIP!";
+            case 112: return korean?"지이잉!":"ZAAAP!";
+            case 113: return korean ? "우웨에엑..." : "OUCH!";
+            case 114: return korean?"띵동!":"DING DONG!";
+            default: return null;
+        }
     }
 
     public static GameObject Warning(int id, Vector2 point, float radius)

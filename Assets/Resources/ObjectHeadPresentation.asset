@@ -12,6 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9aa61da1699d6884db298f054e7b28d3, type: 3}
   m_Name: ObjectHeadPresentation
   m_EditorClassIdentifier: Assembly-CSharp::ObjectHeadPresentation
+  impactReference: {x: 90, y: 2.5, z: 3}
+  impactWeights: {x: 0.55, y: 0.3, z: 0.15}
+  explosionImpulse: {x: 0.045, y: 0.22}
+  explosionEffectScale: {x: 0.4, y: 0.75}
+  viewImpactRevision: 1
+  smallExplosionThreshold: 0.3
+  smallExplosionCaption: POP!
+  largeExplosionCaption: BOOM!
+  knockoutCueSeconds: 0.85
   smokeSprite: {fileID: 7645288832448338556, guid: fdbb5d732639f0744a4ff292c95efe07, type: 3}
   cloudTerrainSprite: {fileID: -684019765405300680, guid: fdbb5d732639f0744a4ff292c95efe07, type: 3}
   dirtTerrainSprite: {fileID: -1695620776849007373, guid: 2d675f8f6785353419cce84ab84519f0, type: 3}
@@ -20,7 +29,7 @@ MonoBehaviour:
   supportPilot: {fileID: -8817833432330934362, guid: 7b82fd4b1df70bf469a81dff0e40413b, type: 3}
   supportHeavyHead: {fileID: 568581286, guid: d45300bc882cbf34ebe60354e3fe450c, type: 3}
   supportLauncherPilot: {fileID: 8905971568371298875, guid: 7b82fd4b1df70bf469a81dff0e40413b, type: 3}
-  rainbowCat: {fileID: 1037359521, guid: 46c50b46081dc984da173262e05276ff, type: 3}
+  rainbowCat: {fileID: 0}
   supportMachineGunFrames:
   - {fileID: -8817833432330934362, guid: 7b82fd4b1df70bf469a81dff0e40413b, type: 3}
   - {fileID: 542413250624776289, guid: 7b82fd4b1df70bf469a81dff0e40413b, type: 3}
@@ -42,7 +51,7 @@ MonoBehaviour:
   supportRotorThickness: 0.045
   supportRotorPerspective: 0.08
   supportRotorTrailOpacity: 0.24
-  rainbowSeconds: 3
+  rainbowSeconds: 1.1
   rainbowSize: 3
   rainbowTerrainStep: 0.5
   supportPilotOffset: {x: 0.88, y: -0.13}
@@ -70,6 +79,7 @@ MonoBehaviour:
   healingSupplySize: 1.6
   skills:
   - skillId: 11
+    explosive: 0
     zoneSprite: {fileID: -1468406432133682947, guid: 2d675f8f6785353419cce84ab84519f0, type: 3}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -78,6 +88,7 @@ MonoBehaviour:
     impactScale: 0.9
     cameraImpulse: 0
   - skillId: 12
+    explosive: 0
     zoneSprite: {fileID: 8187649785660504512, guid: 2d675f8f6785353419cce84ab84519f0, type: 3}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -86,6 +97,7 @@ MonoBehaviour:
     impactScale: 0.9
     cameraImpulse: 0
   - skillId: 13
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -94,23 +106,27 @@ MonoBehaviour:
     impactScale: 1.05
     cameraImpulse: 0
   - skillId: 21
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 8075069108825040356, guid: 5306241bdfcee6649875c6e5bae97dbf, type: 3}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 0.9
     cameraImpulse: 0
   - skillId: 22
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 8075069108825040356, guid: 5306241bdfcee6649875c6e5bae97dbf, type: 3}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 0.9
     cameraImpulse: 0
   - skillId: 23
+    explosive: 0
     zoneSprite: {fileID: 5487367070931064068, guid: 2d675f8f6785353419cce84ab84519f0, type: 3}
+    zoneTint: {r: 0.35, g: 1, b: 0.42, a: 1}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
     impactPrefab: {fileID: 7924156586141728341, guid: 26fc3f775c49cd5479b86d251f2eff10, type: 3}
@@ -118,6 +134,7 @@ MonoBehaviour:
     impactScale: 1.05
     cameraImpulse: 0
   - skillId: 31
+    explosive: 1
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -126,6 +143,7 @@ MonoBehaviour:
     impactScale: 0.9
     cameraImpulse: 0.12
   - skillId: 32
+    explosive: 1
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -134,6 +152,7 @@ MonoBehaviour:
     impactScale: 1.1
     cameraImpulse: 0.25
   - skillId: 33
+    explosive: 1
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -142,6 +161,7 @@ MonoBehaviour:
     impactScale: 1.05
     cameraImpulse: 0.17
   - skillId: 41
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 1940547686651648947, guid: 60b7f7d2c408b2643a3c293018a70ec6, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -150,6 +170,7 @@ MonoBehaviour:
     impactScale: 0.7
     cameraImpulse: 0.04
   - skillId: 42
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -158,6 +179,7 @@ MonoBehaviour:
     impactScale: 0.7
     cameraImpulse: 0
   - skillId: 43
+    explosive: 1
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -166,6 +188,7 @@ MonoBehaviour:
     impactScale: 1.1
     cameraImpulse: 0.3
   - skillId: 51
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -174,6 +197,7 @@ MonoBehaviour:
     impactScale: 0.7
     cameraImpulse: 0.035
   - skillId: 52
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -182,6 +206,7 @@ MonoBehaviour:
     impactScale: 0.7
     cameraImpulse: 0.035
   - skillId: 53
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -190,30 +215,34 @@ MonoBehaviour:
     impactScale: 0.7
     cameraImpulse: 0.035
   - skillId: 61
+    explosive: 0
     zoneSprite: {fileID: 0}
-    launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
-    flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 6216842472964141127, guid: 1229467c5b7bc6e40a82a6f0de145034, type: 3}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 0.7
-    cameraImpulse: 0
+    cameraImpulse: 0.04
   - skillId: 62
-    zoneSprite: {fileID: 7645288832448338556, guid: fdbb5d732639f0744a4ff292c95efe07, type: 3}
-    launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
-    flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 5229908246237580599, guid: f31265673fa688246961f536d594ec98, type: 3}
+    explosive: 0
+    zoneSprite: {fileID: 0}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 0.7
     cameraImpulse: 0
   - skillId: 63
+    explosive: 0
     zoneSprite: {fileID: 0}
-    launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
-    flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 6272921569830213927, guid: a7a8a385849be0742b236d300d6a61ef, type: 3}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 0.7
-    cameraImpulse: 0.1
+    cameraImpulse: 0.04
   - skillId: 104
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -222,30 +251,34 @@ MonoBehaviour:
     impactScale: 1
     cameraImpulse: 0
   - skillId: 105
-    zoneSprite: {fileID: 5309821191771297075, guid: fdbb5d732639f0744a4ff292c95efe07, type: 3}
+    explosive: 0
+    zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 7206129335844978828, guid: 8c9b73602dfd4e64fa19b842d8bb71ca, type: 3}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 1
     cameraImpulse: 0
   - skillId: 106
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 8676859823223044643, guid: 04693b17bdf0d2049819c7ebe1a4129b, type: 3}
+    impactPrefab: {fileID: 8676859823223044643, guid: 71168b77d41a4d58b44a2cee73f3cb4f, type: 3}
     warningPrefab: {fileID: 0}
     impactScale: 1
     cameraImpulse: 0
   - skillId: 107
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 5229908246237580599, guid: f31265673fa688246961f536d594ec98, type: 3}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 1
     cameraImpulse: 0
   - skillId: 108
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -254,6 +287,7 @@ MonoBehaviour:
     impactScale: 1.1
     cameraImpulse: 0.3
   - skillId: 101
+    explosive: 1
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -262,14 +296,16 @@ MonoBehaviour:
     impactScale: 1
     cameraImpulse: 0.12
   - skillId: 102
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
-    impactPrefab: {fileID: 8075069108825040356, guid: 5306241bdfcee6649875c6e5bae97dbf, type: 3}
+    impactPrefab: {fileID: 0}
     warningPrefab: {fileID: 0}
     impactScale: 1
     cameraImpulse: 0
   - skillId: 103
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -278,6 +314,7 @@ MonoBehaviour:
     impactScale: 1
     cameraImpulse: 0
   - skillId: 110
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 0}
     flightPrefab: {fileID: 0}
@@ -286,6 +323,7 @@ MonoBehaviour:
     impactScale: 0.6
     cameraImpulse: 0.06
   - skillId: 111
+    explosive: 1
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 0}
     flightPrefab: {fileID: 0}
@@ -294,6 +332,7 @@ MonoBehaviour:
     impactScale: 1.1
     cameraImpulse: 0.3
   - skillId: 71
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 0}
     flightPrefab: {fileID: 0}
@@ -302,6 +341,7 @@ MonoBehaviour:
     impactScale: 0.65
     cameraImpulse: 0.08
   - skillId: 72
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 0}
     flightPrefab: {fileID: 0}
@@ -310,6 +350,7 @@ MonoBehaviour:
     impactScale: 0.65
     cameraImpulse: 0.08
   - skillId: 73
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 0}
     flightPrefab: {fileID: 0}
@@ -318,6 +359,7 @@ MonoBehaviour:
     impactScale: 0.65
     cameraImpulse: 0.08
   - skillId: 112
+    explosive: 0
     zoneSprite: {fileID: 0}
     launchPrefab: {fileID: 4280963666402664758, guid: ff291709357e0694cb4efd10925196e0, type: 3}
     flightPrefab: {fileID: 8107623904070405756, guid: e78ee788441b2a7438e0482cf2eb8fa2, type: 3}
@@ -325,6 +367,51 @@ MonoBehaviour:
     warningPrefab: {fileID: 0}
     impactScale: 0.65
     cameraImpulse: 0.08
+  - skillId: 113
+    explosive: 0
+    zoneSprite: {fileID: 0}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
+    warningPrefab: {fileID: 0}
+    impactScale: 1
+    cameraImpulse: 0
+  - skillId: 114
+    explosive: 0
+    zoneSprite: {fileID: 0}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
+    warningPrefab: {fileID: 0}
+    impactScale: 1
+    cameraImpulse: 0
+  - skillId: 115
+    explosive: 0
+    zoneSprite: {fileID: 0}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
+    warningPrefab: {fileID: 0}
+    impactScale: 1
+    cameraImpulse: 0
+  - skillId: 116
+    explosive: 0
+    zoneSprite: {fileID: 0}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
+    warningPrefab: {fileID: 0}
+    impactScale: 1
+    cameraImpulse: 0
+  - skillId: 117
+    explosive: 0
+    zoneSprite: {fileID: 0}
+    launchPrefab: {fileID: 0}
+    flightPrefab: {fileID: 0}
+    impactPrefab: {fileID: 0}
+    warningPrefab: {fileID: 0}
+    impactScale: 1
+    cameraImpulse: 0
   maximumEffects: 48
   eraserSweepSeconds: 0.7
   eraserVisualSize: 1.1

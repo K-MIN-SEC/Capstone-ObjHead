@@ -122,7 +122,7 @@ public partial class TerrainManager
         catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is IOException)
         { return false; }
         for (int i = 0; i < bytes.Length; i += 14)
-            if (bytes[i+8] > (byte)TerrainType.Cloud || bytes[i+9] > 1) return false;
+            if (bytes[i+8] > (byte)TerrainType.Ice || bytes[i+9] > 1) return false;
 
         var visual = runtimeVisualTexture.GetRawTextureData<Color32>();
         var collision = runtimeCollisionTexture.GetRawTextureData<Color32>();

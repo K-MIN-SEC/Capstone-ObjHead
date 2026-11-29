@@ -110,10 +110,12 @@ public sealed class ObjectHeadTunnelForeground : MonoBehaviour
 
     public bool ApplyTerrainOperation(TerrainEditOperation operation)
     {
-        if (runtimeTexture == null || operation.kind != TerrainEditOperationKind.DestroyCircle) return false;
+        bool band = operation.kind == TerrainEditOperationKind.DestroyHorizontalBand;
+        if (runtimeTexture == null || (!band && operation.kind != TerrainEditOperationKind.DestroyCircle)) return false;
         int radius = operation.radiusXPx;
-        int minX = Mathf.Max(0, operation.centerPixelX - radius);
-        int maxX = Mathf.Min(runtimeTexture.width - 1, operation.centerPixelX + radius);
+        int minX = band ? 0 : Mathf.Max(0, operation.centerPixelX - radius);
+        int maxX = band ? runtimeTexture.width - 1 : Mathf.Min(runtimeTexture.width - 1, operation.centerPixelX + radius);
+        if (band) radius = Mathf.Clamp(operation.radiusYPx, 1, runtimeTexture.height);
         int minY = Mathf.Max(0, operation.centerPixelY - radius);
         int maxY = Mathf.Min(runtimeTexture.height - 1, operation.centerPixelY + radius);
         bool changed = false;
@@ -121,7 +123,7 @@ public sealed class ObjectHeadTunnelForeground : MonoBehaviour
         for (int x = minX; x <= maxX; x++)
         {
             int dx = x - operation.centerPixelX, dy = y - operation.centerPixelY;
-            if (dx * dx + dy * dy > radius * radius) continue;
+            if (!band && dx * dx + dy * dy > radius * radius) continue;
             int pixel = y * runtimeTexture.width + x;
             if (networkPixels[pixel].a == 0) continue;
             networkPixels[pixel] = Color.clear;

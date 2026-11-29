@@ -6,7 +6,10 @@ public enum TerrainEditOperationKind
     DestroyCircle = 1,
     CreateCircle = 2,
     CreateEllipse = 3,
-    CreateBridge = 4
+    CreateBridge = 4,
+    DestroyHorizontalBand = 5,
+    CreateRibbon = 6,
+    CreateEarthMound = 7
 }
 
 [Serializable]

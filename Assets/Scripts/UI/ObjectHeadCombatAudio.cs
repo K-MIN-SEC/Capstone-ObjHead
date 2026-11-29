@@ -11,6 +11,7 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
     private readonly Dictionary<string, float> lastPlayed = new Dictionary<string, float>();
     private readonly AudioSource[] voices = new AudioSource[VoiceLimit];
     private readonly float[] gains = new float[VoiceLimit];
+    private readonly float[] mixedLevels = new float[VoiceLimit];
     private readonly int[] priorities = new int[VoiceLimit];
     private readonly float[] started = new float[VoiceLimit];
     private readonly float[] fadeEnds = new float[VoiceLimit];
@@ -25,7 +26,8 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
             case "throw": return "머리 던지기 사운드";
             case "shot": return "0490_ShotgunFire_01";
             case "glass": return "0094_MingVaseSmash_01";
-            case "dirt": case "land": return "0346_GrenadeImpactSoil_01";
+            case "dirt": return "0346_GrenadeImpactSoil_01";
+            case "land": return "착지 사운드";
             case "hit": return "0423_OldLadyPunch_01";
             case "explosion": return "0314_Explosion_02";
             case "heavy": return "0245_BunkerBusterExpl";
@@ -38,6 +40,7 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
             case "mg": return "0448_SentryFireLoop_03";
             case "rocket": return "0526_StaticWeaponSniperFire_02";
             case "final": return "0284_DPB_EndExpl";
+            case "ready": case "unready": case "heal_chime": case "wobble": case "flare": return "feedback_"+cue;
             default: return null;
         }
     }
@@ -48,7 +51,10 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
         if (skillId >= 21 && skillId <= 23) return "dirt";
         switch (skillId)
         {
-            case 31: case 33: case 63: case 101: return "explosion";
+            case 31: case 33: case 101: return "explosion";
+            case 61: case 62: case 63: return "glass";
+            case 112: return "metal";
+            case 114: return "charge_full";
             case 32: case 43: return "heavy";
             case 41: return "hit";
             case 105: return "glass";
@@ -95,6 +101,10 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
         }
         // Decode before the first shot, not on the impact frame.
         foreach (var clip in Resources.LoadAll<AudioClip>("Audio/Combat")) clips[clip.name] = clip;
+        foreach(var cue in new[]{"ready","unready","heal_chime","wobble","flare"})
+        {
+            var clip=CreateAccent(cue);clips[clip.name]=clip;
+        }
         SceneManager.sceneLoaded += SceneLoaded;
     }
 
@@ -108,7 +118,10 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
     private void PlayCue(string cue, Vector2 point, float volume)
     {
         string name = ClipName(cue);
-        if (name == null || !clips.TryGetValue(name, out var clip) || clip == null) return;
+        if (name == null) return;
+        if (!clips.TryGetValue(name, out var clip) && cue == "land")
+            clips.TryGetValue(ClipName("dirt"), out clip);
+        if (clip == null) return;
         float now = Time.unscaledTime;
         float cooldown = cue == "land" || cue == "dirt" ? .12f : .055f;
         if (lastPlayed.TryGetValue(cue, out float last) && now - last < cooldown) return;
@@ -138,12 +151,28 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
         if (gains[slot] > 0 && CueTriggersImpactDuck(cue)) lastImpactTime = now;
         // Include the new voice before Play, so even its first audio buffer uses
         // the correct headroom. Existing voices cannot briefly overshoot either.
-        source.volume = 0;
         ApplyMix(now, slot);
         source.Play();
     }
 
     private void Update() => ApplyMix(Time.unscaledTime);
+
+    // Original short UI/tonal accents; the supplied stereo combat files stay untouched.
+    private static AudioClip CreateAccent(string cue)
+    {
+        const int rate=24000;float duration=cue=="flare"?.48f:cue=="wobble"?.55f:cue=="heal_chime"?.45f:.14f;
+        var samples=new float[Mathf.CeilToInt(rate*duration)];float phase=0;
+        for(int i=0;i<samples.Length;i++)
+        {
+            float t=i/(float)rate,u=t/duration;
+            float frequency=cue=="flare"?Mathf.Lerp(1900,320,Mathf.Pow(u,.65f)):cue=="wobble"?260+90*Mathf.Sin(t*25):cue=="heal_chime"?(u<.33f?523:u<.66f?659:784):
+                cue=="ready"?Mathf.Lerp(520,880,u):Mathf.Lerp(520,330,u);
+            phase+=Mathf.PI*2*frequency/rate;
+            float envelope=Mathf.Min(1,t/.008f)*Mathf.Pow(1-u,1.8f);
+            samples[i]=(.72f*Mathf.Sin(phase)+.12f*Mathf.Sin(phase*2))*envelope*.38f;
+        }
+        var clip=AudioClip.Create("feedback_"+cue,samples.Length,1,rate,false);clip.SetData(samples,0);return clip;
+    }
 
     private void ApplyMix(float now, int startingSlot = -1)
     {
@@ -155,18 +184,20 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
         float master = Mathf.Clamp01(ObjectHeadAudio.SfxVolume);
         for (int i = 0; i < VoiceLimit; i++)
         {
-            if (master <= 0) voices[i].volume = 0;
+            var voice = voices[i];
+            if (master <= 0f) { mixedLevels[i] = 0f; voice.volume = 0f; }
             float remaining=fadeEnds[i]-now;
-            if (remaining<=0) { voices[i].Stop(); voices[i].volume=0; continue; }
-            if (!voices[i].isPlaying && i != startingSlot) continue;
+            if (remaining <= 0) { voice.Stop(); mixedLevels[i] = 0f; voice.volume = 0f; continue; }
+            if (!voice.isPlaying && i != startingSlot) continue;
             // Important firing/charge cues only share foreground headroom. Dust
             // ducks for the impact transient, never for an entire explosion tail.
             float target = gains[i] * master * MixGain(priorities[i],foreground,background,duck) *
                 Mathf.Clamp01(remaining/Mathf.Max(.01f,fadeLengths[i]));
-            if (master <= 0 || i == startingSlot) voices[i].volume = target;
-            else if (startingSlot >= 0) voices[i].volume = Mathf.Min(voices[i].volume,target);
-            else voices[i].volume = Mathf.Lerp(voices[i].volume,target,
-                1f-Mathf.Exp(-Time.unscaledDeltaTime*(target<voices[i].volume?60f:12f)));
+            if (master <= 0 || i == startingSlot) mixedLevels[i] = target;
+            else if (startingSlot >= 0) mixedLevels[i] = Mathf.Min(mixedLevels[i], target);
+            else mixedLevels[i] = Mathf.Lerp(mixedLevels[i], target,
+                1f - Mathf.Exp(-Time.unscaledDeltaTime * (target < mixedLevels[i] ? 60f : 12f)));
+            ObjectHeadAudio.ApplySfxMix(voice, mixedLevels[i]);
         }
     }
 
@@ -176,7 +207,7 @@ public sealed class ObjectHeadCombatAudio : MonoBehaviour
         {
             case "heavy": case "final": return 3;
             case "explosion": case "shot": case "metal": case "glass": case "hit":
-            case "mg": case "rocket": case "throw": case "charge_full":
+            case "mg": case "rocket": case "throw": case "flare": case "charge_full":
             case "aircraft_lr": case "aircraft_rl": case "whistle": return 2;
             default: return 1;
         }

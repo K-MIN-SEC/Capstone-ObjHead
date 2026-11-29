@@ -8,6 +8,7 @@ public class PowerChargeController : MonoBehaviour
 {
     [SerializeField, Min(0.05f)] private float chargeSeconds = 1.2f;
     [SerializeField, Range(0f, 1f)] private float minimumFirePower = 0.1f;
+    private const float ChargeSoundGain = .45f;
 
     private TurnCharacterController turnCharacter;
     private AimController aimController;
@@ -18,7 +19,7 @@ public class PowerChargeController : MonoBehaviour
     private bool suppressReleaseFireUntilSpaceUp;
     private float currentPower;
     private float releasedPower;
-    private int chargeFeedbackStep;
+    private AudioSource chargeAudio;
 
     public bool IsCharging => isCharging;
     public float CurrentPower => currentPower;
@@ -43,6 +44,12 @@ public class PowerChargeController : MonoBehaviour
         ResetCharge();
         hasReleasedPower = false;
         suppressReleaseFireUntilSpaceUp = false;
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused && isCharging)
+            CancelChargeFromInput();
     }
 
     private void Update()
@@ -88,29 +95,44 @@ public class PowerChargeController : MonoBehaviour
             return;
         }
 
-        if (pressed)
-        {
-            isCharging = true;
-            currentPower = 0f;
-            chargeFeedbackStep = 0;
-        }
+        if (pressed && !isCharging)
+            BeginCharge();
 
         if (isCharging && held)
         {
             currentPower = Mathf.Clamp01(currentPower + Time.deltaTime / chargeSeconds);
             aimController?.SetChargePower(currentPower);
-            int step = Mathf.FloorToInt(currentPower * 4f);
-            if (step > chargeFeedbackStep)
-            {
-                chargeFeedbackStep = step;
-                ObjectHeadCombatAudio.Play(step == 4 ? "charge_full" : "charge_tick", transform.position);
-            }
+            if (chargeAudio != null)
+                ObjectHeadAudio.ApplySfxMix(chargeAudio, ChargeSoundGain * ObjectHeadAudio.SfxVolume);
         }
 
         if (isCharging && released)
         {
             ReleasePower(Mathf.Max(currentPower, minimumFirePower));
         }
+        else if (isCharging && !held)
+        {
+            // A disconnected controller may leave no button-up event.
+            CancelCharge();
+        }
+    }
+
+    private void BeginCharge()
+    {
+        isCharging = true;
+        currentPower = 0f;
+        if (chargeAudio == null)
+        {
+            var library = Resources.Load<ObjectHeadAudioLibrary>("ObjectHeadAudioLibrary");
+            if (library == null || library.chargeSound == null) return;
+            chargeAudio = gameObject.AddComponent<AudioSource>();
+            chargeAudio.playOnAwake = false;
+            chargeAudio.loop = true;
+            chargeAudio.spatialBlend = 0f;
+            chargeAudio.clip = library.chargeSound;
+        }
+        ObjectHeadAudio.ApplySfxMix(chargeAudio, ChargeSoundGain * ObjectHeadAudio.SfxVolume);
+        chargeAudio.Play();
     }
 
     private TurnManager FindTurnManager()
@@ -159,6 +181,8 @@ public class PowerChargeController : MonoBehaviour
 
     private void ResetCharge()
     {
+        if (isCharging && chargeAudio != null)
+            chargeAudio.Stop();
         isCharging = false;
         currentPower = 0f;
         aimController?.SetChargePower(0f);

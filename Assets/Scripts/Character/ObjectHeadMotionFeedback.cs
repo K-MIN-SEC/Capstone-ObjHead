@@ -12,6 +12,14 @@ public sealed class ObjectHeadMotionFeedback:MonoBehaviour
     private Vector2 previous;
     private float distance,lastStep,airTime,fallSpeed;
     private bool ready,airborne;
+    private TerrainManager terrain;
+    private ObjectHeadMicroCue SurfaceCue(Vector2 foot,ObjectHeadMicroCue fallback)
+    {
+        if(terrain==null)terrain=FindAnyObjectByType<TerrainManager>();
+        if(terrain!=null && terrain.TryCheckTerrainHit(foot+Vector2.up*.05f,foot+Vector2.down*.22f,out var hit))
+        {if(hit.terrainType==TerrainType.Ice)return ObjectHeadMicroCue.IceShard;if(hit.terrainType==TerrainType.Cloud)return ObjectHeadMicroCue.CloudPuff;}
+        return fallback;
+    }
     private void Awake()
     {controller=GetComponent<TurnCharacterController>();combat=GetComponent<CharacterCombat>();body=GetComponent<Rigidbody2D>();shape=GetComponent<Collider2D>();config=ObjectHeadMicroFeedback.Load();}
     private void LateUpdate()
@@ -31,12 +39,12 @@ public sealed class ObjectHeadMotionFeedback:MonoBehaviour
         }
         if(airborne && fallSpeed>=config.landingSpeed)
         {
-            ObjectHeadMicroParticles.Emit(ObjectHeadMicroCue.Land,foot,Vector2.up,Mathf.Clamp(fallSpeed/5,.6f,1.5f));
+            ObjectHeadMicroParticles.Emit(SurfaceCue(foot,ObjectHeadMicroCue.Land),foot,Vector2.up,Mathf.Clamp(fallSpeed/5,.6f,1.5f));
             ObjectHeadCombatAudio.Play("land",foot,Mathf.Clamp(fallSpeed/6,.4f,1));
         }
         airTime=0;fallSpeed=0;airborne=false;
         distance+=moved;
         if(Mathf.Abs(body.linearVelocity.x)>.2f && distance>=config.footstepDistance && Time.time-lastStep>=config.footstepInterval)
-        {distance=0;lastStep=Time.time;ObjectHeadMicroParticles.Emit(ObjectHeadMicroCue.Step,foot,new Vector2(-Mathf.Sign(body.linearVelocity.x),.6f));}
+        {distance=0;lastStep=Time.time;ObjectHeadMicroParticles.Emit(SurfaceCue(foot,ObjectHeadMicroCue.Step),foot,new Vector2(-Mathf.Sign(body.linearVelocity.x),.6f));}
     }
 }

@@ -12,9 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c12d3fae89e4b945aebcce85371bb17, type: 3}
   m_Name: ObjectHeadAudioLibrary
   m_EditorClassIdentifier: Assembly-CSharp::ObjectHeadAudioLibrary
-  music: {fileID: 8300000, guid: 667bdac3777502b4b87c84d5a2036a20, type: 3}
+  music: {fileID: 8300000, guid: e8ebed0bbc964833b85e93da3e8769e5, type: 3}
   helicopterLoop: {fileID: 8300000, guid: a6867faa4b7049a48b70d8c43aaaecb2, type: 3}
   supportMachineGun: {fileID: 8300000, guid: b6c9363a7c20a9f4691beb0bdbf4f253, type: 3}
   supportRocket: {fileID: 8300000, guid: be0248254a04c62449a7c74521aa6561, type: 3}
   supportFinal: {fileID: 8300000, guid: 3482b3855873f1a41a1074fd2a232066, type: 3}
-  rainbowLoop: {fileID: 8300000, guid: c54ca170ad399774b91d8d802d372e6a, type: 3}
+  rainbowLoop: {fileID: 0}
+  battleMusic: {fileID: 8300000, guid: 1970721f92794ca181b4f5fd308e2dc6, type: 3}
+  chargeSound: {fileID: 8300000, guid: f8aa222433d34d91ad1aab26f6fc3a29, type: 3}
